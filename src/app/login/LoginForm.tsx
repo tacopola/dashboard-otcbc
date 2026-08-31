@@ -23,7 +23,7 @@ export function LoginForm() {
 
   return (
     <form action={formAction} className="w-full max-w-sm space-y-6">
-      <div className="space-y-1.5">
+      <div className="flex flex-col gap-1.5">
         <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
           Sign in
         </h1>

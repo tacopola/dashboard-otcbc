@@ -187,7 +187,7 @@ export function EmployeeCertsClient({
           </CardHeader>
           <CardContent className="space-y-4">
             <form onSubmit={handleSubmitAll} className="space-y-4">
-              <div className="space-y-1.5">
+              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="bulk-employee">Employee</Label>
                 <Select value={employeeId} onValueChange={setEmployeeId}>
                   <SelectTrigger id="bulk-employee" className="w-[220px]">
@@ -211,7 +211,7 @@ export function EmployeeCertsClient({
                       key={i}
                       className="flex flex-wrap items-end gap-3 rounded-md border border-border p-3"
                     >
-                      <div className="space-y-1.5">
+                      <div className="flex flex-col gap-1.5">
                         <Label>Certification</Label>
                         <Select
                           value={entry.certificationId}
@@ -229,7 +229,7 @@ export function EmployeeCertsClient({
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="flex flex-col gap-1.5">
                         <Label>Issue date</Label>
                         <Input
                           type="date"
@@ -237,7 +237,7 @@ export function EmployeeCertsClient({
                           onChange={(e) => updateEntry(i, { issueDate: e.target.value })}
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="flex flex-col gap-1.5">
                         <Label>Custom validity (months)</Label>
                         <Input
                           type="number"
@@ -248,7 +248,7 @@ export function EmployeeCertsClient({
                           onChange={(e) => updateEntry(i, { customValidityMonths: e.target.value })}
                         />
                       </div>
-                      <div className="space-y-1.5">
+                      <div className="flex flex-col gap-1.5">
                         <Label>Certificate file</Label>
                         <Input
                           type="file"

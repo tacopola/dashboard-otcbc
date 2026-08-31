@@ -122,7 +122,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
       </CardHeader>
       <CardContent className="space-y-4">
         <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3 border-b border-border pb-4">
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="emp-name">Name</Label>
             <Input
               id="emp-name"
@@ -131,7 +131,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="emp-type">Type</Label>
             <Select
               value={form.employeeType}
@@ -146,7 +146,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="emp-dept">Department</Label>
             <Input
               id="emp-dept"
@@ -154,7 +154,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
               onChange={(e) => setForm({ ...form, department: e.target.value })}
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="emp-email">Email</Label>
             <Input
               id="emp-email"

@@ -95,7 +95,7 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
       </CardHeader>
       <CardContent className="space-y-4">
         <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3 border-b border-border pb-4">
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="user-name">Name</Label>
             <Input
               id="user-name"
@@ -104,7 +104,7 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
               onChange={(e) => setForm({ ...form, name: e.target.value })}
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="user-email">Email</Label>
             <Input
               id="user-email"
@@ -114,7 +114,7 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
               onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
           </div>
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="user-role">Role</Label>
             <Select value={form.role} onValueChange={(v) => setForm({ ...form, role: v as "admin" | "hr" })}>
               <SelectTrigger id="user-role" className="w-[120px]">
@@ -126,7 +126,7 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
               </SelectContent>
             </Select>
           </div>
-          <div className="space-y-1.5">
+          <div className="flex flex-col gap-1.5">
             <Label htmlFor="user-password">Password</Label>
             <Input
               id="user-password"

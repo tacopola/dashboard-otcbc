@@ -149,7 +149,7 @@ export function CompanyCertsTable({
               onSubmit={handleAdd}
               className="flex flex-wrap items-end gap-3 border-b border-border pb-4"
             >
-              <div className="space-y-1.5">
+              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="cc-type">Certification</Label>
                 <Select
                   value={form.certificationId}
@@ -167,7 +167,7 @@ export function CompanyCertsTable({
                   </SelectContent>
                 </Select>
               </div>
-              <div className="space-y-1.5">
+              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="cc-issue">Issue date</Label>
                 <Input
                   id="cc-issue"
@@ -177,7 +177,7 @@ export function CompanyCertsTable({
                   onChange={(e) => setForm({ ...form, issueDate: e.target.value })}
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="cc-validity">Custom validity (months)</Label>
                 <Input
                   id="cc-validity"
@@ -191,7 +191,7 @@ export function CompanyCertsTable({
                   onChange={(e) => setForm({ ...form, customValidityMonths: e.target.value })}
                 />
               </div>
-              <div className="space-y-1.5">
+              <div className="flex flex-col gap-1.5">
                 <Label htmlFor="cc-file">Certificate file</Label>
                 <Input
                   id="cc-file"

@@ -81,7 +81,7 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
   return (
     <div className="space-y-4">
       <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3 border-b border-border pb-4">
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="ct-name">Name</Label>
           <Input
             id="ct-name"
@@ -90,7 +90,7 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
             onChange={(e) => setForm({ ...form, name: e.target.value })}
           />
         </div>
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="ct-issuer">Issuing body</Label>
           <Input
             id="ct-issuer"
@@ -98,7 +98,7 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
             onChange={(e) => setForm({ ...form, issuingBody: e.target.value })}
           />
         </div>
-        <div className="space-y-1.5">
+        <div className="flex flex-col gap-1.5">
           <Label htmlFor="ct-validity">Validity (months)</Label>
           <Input
             id="ct-validity"
