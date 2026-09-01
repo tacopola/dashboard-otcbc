@@ -1,7 +1,7 @@
 import { db } from "@/db/client";
 import { certifications } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { PageHeader } from "@/components/PageHeader";
 import { computeStatus } from "@/lib/services/expiry-check.service";
 import { CompanyCertsTable } from "./CompanyCertsTable";
 
@@ -15,12 +15,14 @@ export default async function CompanyCertificatesPage() {
   const records = rows.map((r) => ({ ...r, status: computeStatus(r.expiryDate) }));
 
   return (
-    <AppShell
-      user={user}
-      title="Company certificates"
-      description="Licenses, permits, and certifications held by the company itself."
-    >
-      <CompanyCertsTable isAdmin={user.role === "admin"} records={records} certTypes={certTypes} />
-    </AppShell>
+    <>
+      <PageHeader
+        title="Company certificates"
+        description="Licenses, permits, and certifications held by the company itself."
+      />
+      <main className="flex-1 px-8 py-6">
+        <CompanyCertsTable isAdmin={user.role === "admin"} records={records} certTypes={certTypes} />
+      </main>
+    </>
   );
 }

@@ -35,13 +35,9 @@ const navItems = [
 
 export function AppShell({
   user,
-  title,
-  description,
   children,
 }: {
   user: CurrentUser;
-  title: string;
-  description?: string;
   children: React.ReactNode;
 }) {
   const isAdmin = user.role === "admin";
@@ -115,15 +111,7 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="ml-64 flex flex-1 flex-col">
-        <header className="sticky top-0 z-10 border-b border-border bg-background/95 px-8 py-5 backdrop-blur">
-          <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
-            {title}
-          </h1>
-          {description && <p className="mt-0.5 text-sm text-muted-foreground">{description}</p>}
-        </header>
-        <main className="flex-1 px-8 py-6">{children}</main>
-      </div>
+      <div className="ml-64 flex flex-1 flex-col">{children}</div>
     </div>
   );
 }

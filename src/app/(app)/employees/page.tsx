@@ -1,20 +1,17 @@
 import { db } from "@/db/client";
 import { employees } from "@/db/schema";
-import { getCurrentUser } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { PageHeader } from "@/components/PageHeader";
 import { EmployeesTable } from "./EmployeesTable";
 
 export default async function EmployeesPage() {
-  const user = await getCurrentUser();
   const rows = await db.select().from(employees);
 
   return (
-    <AppShell
-      user={user}
-      title="Employees"
-      description="People tracked for certification compliance."
-    >
-      <EmployeesTable employees={rows} />
-    </AppShell>
+    <>
+      <PageHeader title="Employees" description="People tracked for certification compliance." />
+      <main className="flex-1 px-8 py-6">
+        <EmployeesTable employees={rows} />
+      </main>
+    </>
   );
 }

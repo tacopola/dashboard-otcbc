@@ -1,5 +1,5 @@
 import { getCurrentUser } from "@/lib/auth";
-import { AppShell } from "@/components/AppShell";
+import { PageHeader } from "@/components/PageHeader";
 import { EmployeeCertsClient } from "@/components/employee-certs/EmployeeCertsClient";
 import { loadEmployeeCertsData } from "@/components/employee-certs/data";
 
@@ -8,18 +8,17 @@ export default async function OfficeStaffCertificatesPage() {
   const { typeEmployees, certTypes, records } = await loadEmployeeCertsData("office_staff");
 
   return (
-    <AppShell
-      user={user}
-      title="Office staff certificates"
-      description="Certification status for office staff."
-    >
-      <EmployeeCertsClient
-        title="Office staff certificates"
-        isAdmin={user.role === "admin"}
-        employees={typeEmployees}
-        records={records}
-        certTypes={certTypes}
-      />
-    </AppShell>
+    <>
+      <PageHeader title="Office staff certificates" description="Certification status for office staff." />
+      <main className="flex-1 px-8 py-6">
+        <EmployeeCertsClient
+          title="Office staff certificates"
+          isAdmin={user.role === "admin"}
+          employees={typeEmployees}
+          records={records}
+          certTypes={certTypes}
+        />
+      </main>
+    </>
   );
 }
