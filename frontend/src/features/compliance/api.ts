@@ -3,7 +3,11 @@ import { api } from "@/lib/api";
 import type { CertStatus } from "@/components/shared/StatusBadge";
 
 export type ComplianceKind =
-  "employee_certificate" | "company_certificate" | "equipment_inspection" | "work_pass";
+  | "employee_certificate"
+  | "company_certificate"
+  | "equipment_inspection"
+  | "work_pass"
+  | "passport";
 
 export type Department = "hr" | "administrative";
 

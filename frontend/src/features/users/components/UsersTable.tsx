@@ -33,6 +33,7 @@ import {
   deleteUser,
   generatePassword,
   resetUserPassword,
+  resetUserTwoFactor,
   ROLE_LABELS,
   setUserActive,
   updateUser,
@@ -103,6 +104,11 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
         { header: "Email", value: (u) => u.email, width: 30 },
         { header: "Role", value: (u) => ROLE_LABELS[u.role], width: 24 },
         { header: "Status", value: (u) => (u.active ? "Active" : "Deactivated") },
+        {
+          header: "Two-factor",
+          value: (u) => (u.role !== "it" ? "—" : u.totpEnabled ? "Set up" : "Not set up yet"),
+          width: 16,
+        },
         {
           header: "Last sign-in",
           value: (u) => (u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "Never"),
@@ -361,6 +367,11 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
                       <Badge variant={u.active ? "success" : "secondary"}>
                         {u.active ? "Active" : "Deactivated"}
                       </Badge>
+                      {u.role === "it" && (
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          2FA {u.totpEnabled ? "set up" : "not set up yet"}
+                        </p>
+                      )}
                     </TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
                       {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "Never"}
@@ -405,6 +416,27 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
                           <Button size="sm" variant="soft" onClick={() => startReset(u)}>
                             Reset password
                           </Button>
+                          {u.role === "it" && u.totpEnabled && (
+                            <Button
+                              size="sm"
+                              variant="soft"
+                              disabled={isPending}
+                              onClick={() => {
+                                if (
+                                  window.confirm(
+                                    `Reset two-factor sign-in for ${u.email}? They will scan a new QR code at their next sign-in.`
+                                  )
+                                ) {
+                                  run(
+                                    () => resetUserTwoFactor(u.id),
+                                    () => setNotice(`Two-factor sign-in reset for ${u.email}.`)
+                                  );
+                                }
+                              }}
+                            >
+                              Reset 2FA
+                            </Button>
+                          )}
                           {!isMe && (
                             <Button
                               size="sm"

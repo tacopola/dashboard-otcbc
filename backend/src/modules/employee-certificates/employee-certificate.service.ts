@@ -1,15 +1,20 @@
 import { computeExpiryDate, computeStatus } from "../../lib/cert-expiry";
 import { BadRequestError, NotFoundError } from "../../lib/errors";
+import { rowErrors, sheetRow } from "../../lib/import";
 import type { Actor } from "../../lib/session";
 import { readUploadedFile, saveUploadedFile, type UploadedFile } from "../../lib/uploads";
 import * as auditService from "../audit/audit.service";
+import * as certificationTypeRepository from "../certification-types/certification-type.repository";
 import * as certificationTypeService from "../certification-types/certification-type.service";
 import * as employeeRepository from "../employees/employee.repository";
 import type { EmployeeType } from "../employees/employee.schema";
 import * as employeeCertificateRepository from "./employee-certificate.repository";
-import type { CreateEmployeeCertificateInput } from "./employee-certificate.schema";
+import type {
+  CreateEmployeeCertificateInput,
+  ImportEmployeeCertificateRow,
+} from "./employee-certificate.schema";
 
-export async function list(filter: { employeeType?: EmployeeType }) {
+export async function list(filter: { employeeType?: EmployeeType; employeeId?: number }) {
   const records = await employeeCertificateRepository.listWithCertification(filter);
   // The stored status is only refreshed by the daily cron; recompute on read
   // so the UI is always correct for today.
@@ -63,4 +68,60 @@ export async function getFile(id: number) {
   const file = record?.fileUrl ? await readUploadedFile(record.fileUrl) : null;
   if (!file) throw new NotFoundError("File not found");
   return file;
+}
+
+/** Bulk create from a spreadsheet, matching employees and certification types by name. */
+export async function importMany(actor: Actor, rows: ImportEmployeeCertificateRow[]) {
+  const [employees, certTypes] = await Promise.all([
+    employeeRepository.list(),
+    certificationTypeRepository.list(),
+  ]);
+  const byName = <T extends { name: string }>(items: T[]) => {
+    const map = new Map<string, T[]>();
+    for (const item of items) {
+      const key = item.name.trim().toLowerCase();
+      map.set(key, [...(map.get(key) ?? []), item]);
+    }
+    return map;
+  };
+  const employeesByName = byName(employees);
+  const typesByName = byName(certTypes);
+
+  const errors: string[] = [];
+  const values = rows.flatMap((row, i) => {
+    const matches = employeesByName.get(row.employee.toLowerCase()) ?? [];
+    const certType = typesByName.get(row.certification.toLowerCase())?.[0];
+    if (matches.length !== 1) {
+      errors.push(
+        `Row ${sheetRow(i)}: ${matches.length ? `more than one employee is named` : `no employee named`} "${row.employee}"`
+      );
+    }
+    if (!certType)
+      errors.push(`Row ${sheetRow(i)}: no certification type named "${row.certification}"`);
+    if (matches.length !== 1 || !certType) return [];
+
+    const expiryDate = computeExpiryDate(
+      row.issueDate,
+      row.customValidityMonths ?? certType.validityMonths
+    );
+    return [
+      {
+        employeeId: matches[0].id,
+        certificationId: certType.id,
+        issueDate: row.issueDate,
+        customValidityMonths: row.customValidityMonths,
+        expiryDate,
+        status: computeStatus(expiryDate),
+      },
+    ];
+  });
+  if (errors.length) throw rowErrors(errors);
+
+  const created = await employeeCertificateRepository.createMany(values);
+  await auditService.record(actor, {
+    action: "employee_certificate.import",
+    entityType: "employee_certificate",
+    summary: `Imported ${created.length} employee certificates from a spreadsheet`,
+  });
+  return { imported: created.length };
 }

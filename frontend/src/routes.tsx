@@ -6,9 +6,11 @@ import { RequireDepartment } from "@/features/auth/components/RequireDepartment"
 import { LoginPage } from "@/features/auth/LoginPage";
 import { OverviewPage } from "@/features/compliance/OverviewPage";
 import { RenewalsPage } from "@/features/compliance/RenewalsPage";
+import { CalendarPage } from "@/features/calendar/CalendarPage";
 import { AllCertificatesPage } from "@/features/compliance/AllCertificatesPage";
 import { ReminderLogPage } from "@/features/reminders/ReminderLogPage";
 import { EmployeesPage } from "@/features/employees/EmployeesPage";
+import { EmployeeProfilePage } from "@/features/employees/EmployeeProfilePage";
 import { WorkPassesPage } from "@/features/employees/WorkPassesPage";
 import { EmployeeCertsPage } from "@/features/employee-certificates/EmployeeCertsPage";
 import { CompanyCertsPage } from "@/features/company-certificates/CompanyCertsPage";
@@ -63,6 +65,7 @@ export function AppRoutes() {
       <Route element={<AppLayout />}>
         <Route index element={<OverviewPage />} />
         <Route path="/renewals" element={<RenewalsPage />} />
+        <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/reminders" element={<ReminderLogPage />} />
 
         <Route
@@ -79,6 +82,7 @@ export function AppRoutes() {
         >
           <Route index element={<Navigate to="employees" replace />} />
           <Route path="employees" element={<EmployeesPage />} />
+          <Route path="employees/:id" element={<EmployeeProfilePage />} />
           <Route path="work-passes" element={<WorkPassesPage />} />
           <Route
             path="office-staff-certificates"

@@ -11,5 +11,8 @@ export const users = pgTable("users", {
   // Deactivated accounts keep their history but can no longer sign in.
   active: boolean("active").notNull().default(true),
   lastLoginAt: timestamp("last_login_at"),
+  // Two-factor sign-in (required for IT). The secret is stored encrypted (lib/totp.ts).
+  totpSecret: text("totp_secret"),
+  totpEnabled: boolean("totp_enabled").notNull().default(false),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

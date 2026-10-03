@@ -36,6 +36,12 @@ export async function resetPassword(req: Request, res: Response) {
   res.status(204).end();
 }
 
+export async function resetTwoFactor(req: Request, res: Response) {
+  const { id } = idParamsSchema.parse(req.params);
+  await userService.resetTwoFactor(actorFrom(req), id);
+  res.status(204).end();
+}
+
 export async function remove(req: Request, res: Response) {
   const { id } = idParamsSchema.parse(req.params);
   await userService.remove(actorFrom(req), id);

@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { importBodySchema } from "../../lib/import";
 import { idParamsSchema } from "../../lib/validation";
 import { actorFrom } from "../../middleware/auth.middleware";
 import {
@@ -13,9 +14,19 @@ export async function list(req: Request, res: Response) {
   res.json(await employeeService.list(query));
 }
 
+export async function getById(req: Request, res: Response) {
+  const { id } = idParamsSchema.parse(req.params);
+  res.json(await employeeService.getById(id));
+}
+
 export async function create(req: Request, res: Response) {
   const input = createEmployeeSchema.parse(req.body);
   res.status(201).json(await employeeService.create(actorFrom(req), input));
+}
+
+export async function importMany(req: Request, res: Response) {
+  const { rows } = importBodySchema(createEmployeeSchema).parse(req.body);
+  res.status(201).json(await employeeService.importMany(actorFrom(req), rows));
 }
 
 export async function update(req: Request, res: Response) {

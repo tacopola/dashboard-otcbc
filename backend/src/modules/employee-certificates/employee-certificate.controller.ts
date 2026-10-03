@@ -1,8 +1,10 @@
 import type { Request, Response } from "express";
+import { importBodySchema } from "../../lib/import";
 import { idParamsSchema } from "../../lib/validation";
 import { actorFrom } from "../../middleware/auth.middleware";
 import {
   createEmployeeCertificateSchema,
+  importEmployeeCertificateSchema,
   listEmployeeCertificatesQuerySchema,
 } from "./employee-certificate.schema";
 import * as employeeCertificateService from "./employee-certificate.service";
@@ -16,6 +18,11 @@ export async function create(req: Request, res: Response) {
   const input = createEmployeeCertificateSchema.parse(req.body);
   const file = req.file && { originalName: req.file.originalname, buffer: req.file.buffer };
   res.status(201).json(await employeeCertificateService.create(actorFrom(req), input, file));
+}
+
+export async function importMany(req: Request, res: Response) {
+  const { rows } = importBodySchema(importEmployeeCertificateSchema).parse(req.body);
+  res.status(201).json(await employeeCertificateService.importMany(actorFrom(req), rows));
 }
 
 export async function remove(req: Request, res: Response) {

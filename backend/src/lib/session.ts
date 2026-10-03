@@ -40,8 +40,37 @@ export function signSessionToken(user: SessionUser): string {
 export function verifySessionToken(token: string | undefined): SessionUser | null {
   if (!token) return null;
   try {
-    const { id, email, role } = jwt.verify(token, env.JWT_SECRET) as SessionUser;
-    return { id, email, role };
+    const payload = jwt.verify(token, env.JWT_SECRET) as Partial<SessionUser> & {
+      purpose?: string;
+    };
+    // Only real session tokens — never the short-lived two-factor token below.
+    if (typeof payload.id !== "number" || payload.purpose) return null;
+    return { id: payload.id, email: payload.email!, role: payload.role! };
+  } catch {
+    return null;
+  }
+}
+
+// Between the password and the 2FA code: proves the password step passed,
+// for 5 minutes, without being a session.
+export const TWO_FACTOR_COOKIE = "two_factor";
+
+export const twoFactorCookieOptions: CookieOptions = {
+  ...sessionCookieOptions,
+  maxAge: 5 * 60 * 1000,
+};
+
+export function signTwoFactorToken(userId: number): string {
+  return jwt.sign({ sub: String(userId), purpose: "two_factor" }, env.JWT_SECRET, {
+    expiresIn: "5m",
+  });
+}
+
+export function verifyTwoFactorToken(token: string | undefined): number | null {
+  if (!token) return null;
+  try {
+    const payload = jwt.verify(token, env.JWT_SECRET) as { sub?: string; purpose?: string };
+    return payload.purpose === "two_factor" ? Number(payload.sub) : null;
   } catch {
     return null;
   }

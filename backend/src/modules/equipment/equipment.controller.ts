@@ -1,7 +1,12 @@
 import type { Request, Response } from "express";
+import { importBodySchema } from "../../lib/import";
 import { idParamsSchema } from "../../lib/validation";
 import { actorFrom } from "../../middleware/auth.middleware";
-import { createEquipmentSchema, updateEquipmentSchema } from "./equipment.schema";
+import {
+  createEquipmentSchema,
+  importEquipmentSchema,
+  updateEquipmentSchema,
+} from "./equipment.schema";
 import * as equipmentService from "./equipment.service";
 
 function uploadedFile(req: Request) {
@@ -15,6 +20,11 @@ export async function list(_req: Request, res: Response) {
 export async function create(req: Request, res: Response) {
   const input = createEquipmentSchema.parse(req.body);
   res.status(201).json(await equipmentService.create(actorFrom(req), input, uploadedFile(req)));
+}
+
+export async function importMany(req: Request, res: Response) {
+  const { rows } = importBodySchema(importEquipmentSchema).parse(req.body);
+  res.status(201).json(await equipmentService.importMany(actorFrom(req), rows));
 }
 
 export async function update(req: Request, res: Response) {

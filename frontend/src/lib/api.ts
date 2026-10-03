@@ -2,7 +2,9 @@
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
-    message: string
+    message: string,
+    /** Validation errors: `{ path: "rows.3.email", message }` per bad field. */
+    public readonly details: { path: string; message: string }[] = []
   ) {
     super(message);
   }
@@ -29,7 +31,7 @@ export async function api<T = void>(
 
   if (!res.ok) {
     const data = await res.json().catch(() => null);
-    throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`);
+    throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`, data?.details);
   }
   if (res.status === 204) return undefined as T;
   return res.json() as Promise<T>;

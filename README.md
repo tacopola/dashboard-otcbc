@@ -38,6 +38,7 @@ npm run dev                        # app on http://localhost:5173 (proxies /api 
 | `npm run db:generate` | Generate a migration after editing `src/db/schema/*` |
 | `npm run db:migrate` | Apply pending migrations (also runs on container start) |
 | `npm run create-it` / `create-admin` | Bootstrap an IT (or admin) account from the CLI; IT provisions everyone else |
+| `npm run reset-2fa -- email` | Lock-out recovery: clear an IT account's 2FA so it re-enrols at next sign-in |
 | `npm run db:seed` | Sample certification types |
 | `npm run check-expiry` | Run the daily status refresh + reminder scan once, now |
 
@@ -150,6 +151,47 @@ certificates, equipment inspections, and work passes, and are sent at 30, 14, an
 before expiry and on expiry. Equipment and work passes are renewed by updating their date;
 the reminder log is keyed by expiry date, so a renewal starts a fresh round of reminders.
 
+### Security
+
+- **IT two-factor sign-in.** `/it/login` asks for the password, then a 6-digit code from
+  an authenticator app (Google or Microsoft Authenticator). The first sign-in shows a QR
+  code to scan. Secrets are stored encrypted with a key derived from `JWT_SECRET`;
+  rotating `JWT_SECRET` means IT re-enrols. Another IT account can **Reset 2FA** from User
+  accounts. If every IT account is locked out, run `npm run reset-2fa -- email`.
+- **Sign-in rate limit** (nginx): 10 attempts a minute per IP, with bursts of 5 allowed,
+  on the password and 2FA-code endpoints. Past that, the endpoints return 429.
+- **Security headers** (nginx, `frontend/nginx-security-headers.conf`): `nosniff`,
+  `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, plus a
+  Content-Security-Policy on the app's pages. The CSP is left off `/api` file downloads
+  so the browser's PDF viewer still works.
+
+### Employee profile, passports and calendar
+
+- **Profile** (`/hr/employees/:id`, opened by clicking a name): details, site, work pass,
+  passport, and every certificate. **Print / Save as PDF** uses the browser's print, which
+  hides the sidebar and buttons.
+- **Passport:** only the expiry date is stored, not the number. It goes through the same
+  expiry rules (Renewals, Overview, reminder emails) as work passes.
+- **Calendar** (`/calendar`): a month view of every expiry, inspection, and open
+  procurement required-by date, filterable by type. Click a day to list its items.
+
+### Excel import
+
+**Import** on HR → Employees, the certificate tabs, and Administrative → Equipment /
+Machine:
+1. **Download template** gives the correct columns, an example row, and a "How to fill"
+   sheet.
+2. Upload the filled `.xlsx` and preview it.
+3. Import. If any row has a problem, **nothing** is imported and the errors list the
+   spreadsheet row numbers.
+
+How rows are matched:
+- Dates can be `YYYY-MM-DD`, `DD/MM/YYYY`, or real Excel dates.
+- Choice columns (type, pass type, category) accept the labels shown in the app.
+- Certificates are matched to employees and certification types **by name**. That's why
+  employee names must be unique on import.
+- Equipment is matched to sites **by project code**.
+
 ### Reports
 
 Every table has row checkboxes and a **Download** button. It produces an Excel (`.xlsx`)
@@ -166,16 +208,19 @@ All responses are JSON. Errors are always `{ "error": string, "details"?: [...] 
 | Method | Path | Who | Notes |
 |---|---|---|---|
 | POST | `/api/auth/login` | admin, hr | `{ email, password }` → user, sets cookie |
-| POST | `/api/auth/it-login` | it | same, for the IT portal |
+| POST | `/api/auth/it-login` | it | password → `{ step: "verify" }` or `{ step: "setup", qr, secret }` |
+| POST | `/api/auth/it-login/verify` | it | `{ code }` (6 digits) → user, sets cookie |
 | POST | `/api/auth/logout` | anyone | 204 |
 | GET | `/api/auth/me` | signed in | current user, 401 if signed out/deactivated |
 | GET/POST | `/api/users` | it | |
 | PATCH/DELETE | `/api/users/:id` | it | PATCH: name, email, role |
-| POST | `/api/users/:id/activate`, `/deactivate`, `/reset-password` | it | reset: `{ password }` |
+| POST | `/api/users/:id/activate`, `/deactivate`, `/reset-password`, `/reset-2fa` | it | reset-password: `{ password }` |
 | GET | `/api/audit-logs` | it | `?q=&action=<prefix>&limit=&offset=` → `{ entries, total }` |
 | GET/POST | `/api/procurement` | procurement dept | `?category=architectural\|structural\|mechanical\|electrical`; items include `total`, `late` |
 | PATCH/DELETE | `/api/procurement/:id` | procurement dept | status → `delivered` records today's date if none given |
 | GET | `/api/procurement/summary` | procurement dept | `{ open, late, openValue }` for the Overview |
+| GET | `/api/employees/:id` | HR dept | one employee (profile page) |
+| POST | `/api/employees/import`, `/api/employee-certificates/import`, `/api/equipment/import` | as the module | `{ rows: [...] }`, max 2000; all-or-nothing |
 | GET/POST | `/api/employees` | HR dept | `?type=office_staff\|worker`; includes site + work pass |
 | PATCH/DELETE | `/api/employees/:id` | HR dept | delete cascades to certificate records |
 | GET/POST | `/api/employee-certificates` | HR dept | `?employeeType=`; POST is multipart (`file` optional) |

@@ -1,28 +1,65 @@
 import type { Request, Response } from "express";
-import { BadRequestError } from "../../lib/errors";
-import { SESSION_COOKIE, sessionCookieOptions, signSessionToken } from "../../lib/session";
+import { BadRequestError, UnauthorizedError } from "../../lib/errors";
+import {
+  SESSION_COOKIE,
+  sessionCookieOptions,
+  signSessionToken,
+  signTwoFactorToken,
+  TWO_FACTOR_COOKIE,
+  twoFactorCookieOptions,
+  verifyTwoFactorToken,
+  type SessionUser,
+} from "../../lib/session";
 import { currentUser } from "../../middleware/auth.middleware";
-import { loginSchema, type Portal } from "./auth.schema";
+import { loginSchema, twoFactorSchema } from "./auth.schema";
 import * as authService from "./auth.service";
 
-function loginFor(portal: Portal) {
-  return async (req: Request, res: Response) => {
-    const parsed = loginSchema.safeParse(req.body);
-    if (!parsed.success) {
-      throw new BadRequestError("Enter a valid email and password (min 8 characters).");
-    }
-    const user = await authService.login(parsed.data, portal, req.ip);
-    res.cookie(SESSION_COOKIE, signSessionToken(user), sessionCookieOptions);
-    res.json(user);
-  };
+function parseLogin(body: unknown) {
+  const parsed = loginSchema.safeParse(body);
+  if (!parsed.success) {
+    throw new BadRequestError("Enter a valid email and password (min 8 characters).");
+  }
+  return parsed.data;
 }
 
-export const login = loginFor("staff");
-export const itLogin = loginFor("it");
+function startSession(res: Response, user: SessionUser) {
+  res.cookie(SESSION_COOKIE, signSessionToken(user), sessionCookieOptions);
+}
+
+const { maxAge: _maxAge, ...clearCookieOptions } = sessionCookieOptions;
+
+/** Admin + HR (main app): password only. */
+export async function login(req: Request, res: Response) {
+  const user = await authService.verifyPassword(parseLogin(req.body), "staff", req.ip);
+  const signedIn = await authService.completeSignIn(user, "staff", req.ip);
+  startSession(res, signedIn);
+  res.json(signedIn);
+}
+
+/** IT portal step 1: password → `{ step: "verify" }` or `{ step: "setup", qr, secret }`. */
+export async function itLogin(req: Request, res: Response) {
+  const user = await authService.verifyPassword(parseLogin(req.body), "it", req.ip);
+  const next = await authService.startTwoFactor(user);
+  res.cookie(TWO_FACTOR_COOKIE, signTwoFactorToken(user.id), twoFactorCookieOptions);
+  res.json(next);
+}
+
+/** IT portal step 2: the 6-digit code from the authenticator app. */
+export async function itVerify(req: Request, res: Response) {
+  const userId = verifyTwoFactorToken(req.cookies?.[TWO_FACTOR_COOKIE]);
+  if (!userId) throw new UnauthorizedError("Your sign-in expired. Enter your password again.");
+  const parsed = twoFactorSchema.safeParse(req.body);
+  if (!parsed.success) {
+    throw new BadRequestError("Enter the 6-digit code from your authenticator app.");
+  }
+  const signedIn = await authService.verifyTwoFactor(userId, parsed.data.code, req.ip);
+  res.clearCookie(TWO_FACTOR_COOKIE, clearCookieOptions);
+  startSession(res, signedIn);
+  res.json(signedIn);
+}
 
 export function logout(_req: Request, res: Response) {
-  const { maxAge: _maxAge, ...clearOptions } = sessionCookieOptions;
-  res.clearCookie(SESSION_COOKIE, clearOptions);
+  res.clearCookie(SESSION_COOKIE, clearCookieOptions);
   res.status(204).end();
 }
 

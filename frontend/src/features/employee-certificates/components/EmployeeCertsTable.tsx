@@ -1,4 +1,7 @@
 import { Fragment, useMemo, useState, useTransition } from "react";
+import { ImportButton, ImportPanel } from "@/components/shared/ImportPanel";
+import { CERTIFICATE_IMPORT_COLUMNS, importCertificates } from "../import";
+import { EmployeeLink } from "@/components/shared/EmployeeLink";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { StatusBadge, statusLabel, type CertStatus } from "@/components/shared/StatusBadge";
@@ -63,6 +66,12 @@ export function EmployeeCertsTable({
   certTypes: CertType[];
 }) {
   const queryClient = useQueryClient();
+  const [importOpen, setImportOpen] = useState(false);
+  const refreshAfterImport = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: employeeCertificatesKey }),
+      queryClient.invalidateQueries({ queryKey: complianceKey }),
+    ]);
   const refresh = () =>
     Promise.all([
       queryClient.invalidateQueries({ queryKey: employeeCertificatesKey }),
@@ -359,6 +368,7 @@ export function EmployeeCertsTable({
                 <SelectItem value="expired">Expired</SelectItem>
               </SelectContent>
             </Select>
+            <ImportButton onClick={() => setImportOpen(true)} />
             <DownloadButton
               selectedCount={selection.selectedCount(employees, keyOf)}
               totalCount={groups.length}
@@ -367,6 +377,18 @@ export function EmployeeCertsTable({
           </div>
         </CardHeader>
         <CardContent className="p-0">
+          <ImportPanel
+            open={importOpen}
+            onClose={() => setImportOpen(false)}
+            className="mx-5 mb-4"
+            name="certificates"
+            columns={CERTIFICATE_IMPORT_COLUMNS}
+            onImport={async (rows) => {
+              const result = await importCertificates(rows);
+              await refreshAfterImport();
+              return result;
+            }}
+          />
           {error && <p className="px-5 pb-4 text-sm text-destructive">{error}</p>}
           <Table>
             <TableHeader>
@@ -408,7 +430,9 @@ export function EmployeeCertsTable({
                         <ChevronRight className="h-4 w-4 text-muted-foreground" />
                       )}
                     </TableCell>
-                    <TableCell className="font-medium text-foreground">{g.employee.name}</TableCell>
+                    <TableCell>
+                      <EmployeeLink id={g.employee.id} name={g.employee.name} />
+                    </TableCell>
                     <TableCell className="text-muted-foreground">
                       {g.employee.department ?? "—"}
                     </TableCell>

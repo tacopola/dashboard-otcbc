@@ -47,6 +47,10 @@ export async function findById(id: number) {
   return row;
 }
 
+export function listCodes() {
+  return db.select({ id: projects.id, code: projects.code }).from(projects);
+}
+
 export async function codeTaken(code: string, exceptId?: number) {
   const [row] = await db
     .select({ id: projects.id })

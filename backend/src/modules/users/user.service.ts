@@ -116,3 +116,15 @@ export async function remove(actor: Actor, id: number) {
     summary: `Deleted ${existing.role} account ${label(existing)}`,
   });
 }
+
+/** For a lost phone: the account sets up a new authenticator at its next sign-in. */
+export async function resetTwoFactor(actor: Actor, id: number) {
+  const existing = await getOrThrow(id);
+  await userRepository.update(id, { totpSecret: null, totpEnabled: false });
+  await auditService.record(actor, {
+    action: "user.reset_2fa",
+    entityType: "user",
+    entityId: id,
+    summary: `Reset two-factor sign-in for ${label(existing)}`,
+  });
+}

@@ -1,4 +1,7 @@
 import { useMemo, useState, useTransition } from "react";
+import { ImportButton, ImportPanel } from "@/components/shared/ImportPanel";
+import { EMPLOYEE_IMPORT_COLUMNS, importEmployees } from "../import";
+import { EmployeeLink } from "@/components/shared/EmployeeLink";
 import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -53,6 +56,8 @@ const emptyForm = {
 // Sites are assigned from Administrative → Projects & sites, not here.
 export function EmployeesTable({ employees }: { employees: Employee[] }) {
   const queryClient = useQueryClient();
+  const [importOpen, setImportOpen] = useState(false);
+  const refreshAfterImport = () => queryClient.invalidateQueries({ queryKey: employeesKey });
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(emptyForm);
@@ -87,6 +92,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
           header: "Pass status",
           value: (e) => (e.workPassStatus ? statusLabel(e.workPassStatus) : null),
         },
+        { header: "Passport expiry", value: (e) => e.passportExpiry, width: 16 },
       ]),
     ]);
   }
@@ -155,7 +161,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
 
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between space-y-0">
+      <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
         <div>
           <CardTitle>Employees</CardTitle>
           <CardDescription>{employees.length} tracked.</CardDescription>
@@ -167,6 +173,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <ImportButton onClick={() => setImportOpen(true)} />
           <DownloadButton
             selectedCount={selection.selectedCount(employees, keyOf)}
             totalCount={filtered.length}
@@ -175,6 +182,17 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        <ImportPanel
+          open={importOpen}
+          onClose={() => setImportOpen(false)}
+          name="employees"
+          columns={EMPLOYEE_IMPORT_COLUMNS}
+          onImport={async (rows) => {
+            const result = await importEmployees(rows);
+            await refreshAfterImport();
+            return result;
+          }}
+        />
         <form
           onSubmit={handleAdd}
           className="flex flex-wrap items-end gap-3 border-b border-border pb-4"
@@ -295,7 +313,9 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
               ) : (
                 <TableRow key={emp.id}>
                   <SelectRowCell selection={selection} rowKey={emp.id} label={emp.name} />
-                  <TableCell className="text-foreground">{emp.name}</TableCell>
+                  <TableCell>
+                    <EmployeeLink id={emp.id} name={emp.name} />
+                  </TableCell>
                   <TableCell className="text-muted-foreground">
                     {typeLabels[emp.employeeType]}
                   </TableCell>

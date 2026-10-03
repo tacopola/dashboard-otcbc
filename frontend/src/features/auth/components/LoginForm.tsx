@@ -5,13 +5,16 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/api";
-import { useAuthActions } from "../api";
+import { useAuthActions, type TwoFactorStep } from "../api";
+import { TwoFactorForm } from "./TwoFactorForm";
 
 export function LoginForm({ portal }: { portal: "staff" | "it" }) {
   const navigate = useNavigate();
-  const { login } = useAuthActions();
+  const { login, itLogin } = useAuthActions();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // IT only: after the password, the second step (code / authenticator setup).
+  const [twoFactor, setTwoFactor] = useState<TwoFactorStep | null>(null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -19,13 +22,22 @@ export function LoginForm({ portal }: { portal: "staff" | "it" }) {
     setPending(true);
     setError(null);
     try {
-      await login(String(form.get("email")), String(form.get("password")), portal);
-      navigate(portal === "it" ? "/it" : "/", { replace: true });
+      const email = String(form.get("email"));
+      const password = String(form.get("password"));
+      if (portal === "it") {
+        setTwoFactor(await itLogin(email, password));
+        setPending(false);
+        return;
+      }
+      await login(email, password);
+      navigate("/", { replace: true });
     } catch (err) {
       setError(errorMessage(err));
       setPending(false);
     }
   }
+
+  if (twoFactor) return <TwoFactorForm step={twoFactor} onRestart={() => setTwoFactor(null)} />;
 
   return (
     <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-6">

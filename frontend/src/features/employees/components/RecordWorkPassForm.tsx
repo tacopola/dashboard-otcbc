@@ -27,6 +27,7 @@ const empty = {
   workPassType: "" as WorkPassType | "",
   workPassNumber: "",
   workPassExpiry: "",
+  passportExpiry: "",
 };
 
 /** Add a work pass to a specific employee, or renew one (picking the employee loads their current pass). */
@@ -44,6 +45,7 @@ export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
       workPassType: e?.workPassType ?? "",
       workPassNumber: e?.workPassNumber ?? "",
       workPassExpiry: e?.workPassExpiry ?? "",
+      passportExpiry: e?.passportExpiry ?? "",
     });
     setNotice(null);
   }
@@ -145,6 +147,15 @@ export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
                 disabled={isLocal}
                 value={form.workPassExpiry}
                 onChange={(e) => setForm({ ...form, workPassExpiry: e.target.value })}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="wp-passport">Passport expiry</Label>
+              <Input
+                id="wp-passport"
+                type="date"
+                value={form.passportExpiry}
+                onChange={(e) => setForm({ ...form, passportExpiry: e.target.value })}
               />
             </div>
             <Button type="submit" disabled={isPending || !form.employeeId || !form.workPassType}>

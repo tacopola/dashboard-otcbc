@@ -19,6 +19,7 @@ export const createEmployeeSchema = z.object({
     .transform((v) => v ?? null),
   workPassNumber: optionalText(50),
   workPassExpiry: optionalIsoDate,
+  passportExpiry: optionalIsoDate,
 });
 
 export const updateEmployeeSchema = createEmployeeSchema.partial();

@@ -18,7 +18,7 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <header className="sticky top-0 z-10 border-b border-border bg-background/95 px-8 pt-5 backdrop-blur">
+    <header className="sticky top-0 z-10 border-b border-border bg-background/95 px-8 pt-5 backdrop-blur print:hidden">
       <div className={`flex items-start justify-between gap-4 ${tabs ? "pb-3" : "pb-5"}`}>
         <div>
           <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">

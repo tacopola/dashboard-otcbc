@@ -14,7 +14,8 @@
     "db:seed": "tsx scripts/seed.ts",
     "create-admin": "tsx scripts/create-user.ts admin",
     "check-expiry": "tsx scripts/check-expiry.ts",
-    "create-it": "tsx scripts/create-user.ts it"
+    "create-it": "tsx scripts/create-user.ts it",
+    "reset-2fa": "tsx scripts/reset-2fa.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -25,7 +26,9 @@
     "jsonwebtoken": "^9.0.3",
     "multer": "^2.4.0",
     "node-cron": "^4.6.0",
+    "otpauth": "^9.5.2",
     "pg": "^8.23.0",
+    "qrcode": "^1.5.4",
     "tsx": "^4.23.13",
     "zod": "^4.5.4"
   },
@@ -39,6 +42,7 @@
     "@types/node": "^20",
     "@types/node-cron": "^3.0.11",
     "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
     "@types/supertest": "^7.2.1",
     "drizzle-kit": "^0.31.10",
     "eslint": "^9",

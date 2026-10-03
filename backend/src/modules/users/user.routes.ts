@@ -12,6 +12,7 @@ router.patch("/:id", userController.update);
 router.post("/:id/activate", userController.activate);
 router.post("/:id/deactivate", userController.deactivate);
 router.post("/:id/reset-password", userController.resetPassword);
+router.post("/:id/reset-2fa", userController.resetTwoFactor);
 router.delete("/:id", userController.remove);
 
 export default router;

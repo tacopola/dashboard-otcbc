@@ -1,4 +1,6 @@
 import { useMemo, useRef, useState, useTransition } from "react";
+import { ImportButton, ImportPanel } from "@/components/shared/ImportPanel";
+import { EQUIPMENT_IMPORT_COLUMNS, importEquipment } from "../import";
 import { useQueryClient } from "@tanstack/react-query";
 import { ComplianceBar } from "@/components/shared/ComplianceBar";
 import { StatusBadge, statusLabel } from "@/components/shared/StatusBadge";
@@ -58,6 +60,13 @@ export function EquipmentTable({
   projects: Project[];
 }) {
   const queryClient = useQueryClient();
+  const [importOpen, setImportOpen] = useState(false);
+  const refreshAfterImport = () =>
+    Promise.all(
+      [equipmentKey, projectsKey, complianceKey].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey })
+      )
+    );
   const [isPending, startTransition] = useTransition();
   const [form, setForm] = useState(emptyForm);
   const [file, setFile] = useState<File | null>(null);
@@ -317,6 +326,7 @@ export function EquipmentTable({
                 <SelectItem value="expired">Overdue</SelectItem>
               </SelectContent>
             </Select>
+            <ImportButton onClick={() => setImportOpen(true)} />
             <DownloadButton
               selectedCount={selection.selectedCount(equipment, keyOf)}
               totalCount={filtered.length}
@@ -325,6 +335,18 @@ export function EquipmentTable({
           </div>
         </CardHeader>
         <CardContent className="p-0">
+          <ImportPanel
+            open={importOpen}
+            onClose={() => setImportOpen(false)}
+            className="mx-5 mb-4"
+            name="equipment / machines"
+            columns={EQUIPMENT_IMPORT_COLUMNS}
+            onImport={async (rows) => {
+              const result = await importEquipment(rows);
+              await refreshAfterImport();
+              return result;
+            }}
+          />
           {error && <p className="px-5 pb-4 text-sm text-destructive">{error}</p>}
           <Table>
             <TableHeader>

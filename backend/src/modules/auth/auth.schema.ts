@@ -7,5 +7,12 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
+export const twoFactorSchema = z.object({
+  code: z
+    .string()
+    .transform((v) => v.replace(/\s/g, ""))
+    .pipe(z.string().regex(/^\d{6}$/)),
+});
+
 /** The main app (admin/HR) and the IT portal have separate sign-in pages. */
 export type Portal = "staff" | "it";

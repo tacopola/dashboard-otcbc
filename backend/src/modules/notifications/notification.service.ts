@@ -48,11 +48,12 @@ const sentKey = (id: number, tier: string, expiryDate?: string) =>
   expiryDate ? `${id}:${expiryDate}:${tier}` : `${id}:${tier}`;
 
 async function loadSources(): Promise<ReminderSource[]> {
-  const [employeeCerts, companyCerts, equipmentRows, workPasses] = await Promise.all([
+  const [employeeCerts, companyCerts, equipmentRows, workPasses, passports] = await Promise.all([
     notificationRepository.listEmployeeCertificatesForScan(),
     notificationRepository.listCompanyCertificatesForScan(),
     notificationRepository.listEquipmentForScan(),
     notificationRepository.listWorkPassesForScan(),
+    notificationRepository.listPassportsForScan(),
   ]);
   return [
     {
@@ -90,6 +91,18 @@ async function loadSources(): Promise<ReminderSource[]> {
       keyedByExpiry: true,
       listSent: notificationRepository.listSentForWorkPasses,
       log: notificationRepository.logWorkPass,
+    },
+    {
+      rows: passports.map((r) => ({
+        id: r.id,
+        expiryDate: r.expiryDate,
+        kind: "passport" as const,
+        name: "Passport",
+        holderName: r.holderName,
+      })),
+      keyedByExpiry: true,
+      listSent: notificationRepository.listSentForPassports,
+      log: notificationRepository.logPassport,
     },
   ];
 }
@@ -155,7 +168,11 @@ export async function runDailyExpiryCheck() {
 }
 
 export type ReminderLogKind =
-  "employee_certificate" | "company_certificate" | "equipment_inspection" | "work_pass";
+  | "employee_certificate"
+  | "company_certificate"
+  | "equipment_inspection"
+  | "work_pass"
+  | "passport";
 
 /** Most recent reminders sent, newest first, for departments the role can access. */
 export async function listRecentlySent(role: Role, limit = 200) {
@@ -177,6 +194,7 @@ export async function listRecentlySent(role: Role, limit = 200) {
       kind: "work_pass" as const,
       name: workPassType ? WORK_PASS_LABELS[workPassType] : "Work pass",
     })),
+    ...r.passports.map((e) => ({ ...e, kind: "passport" as const, name: "Passport" })),
   ];
   return entries
     .filter((e) => canAccess(role, KIND_DEPARTMENT[e.kind]))

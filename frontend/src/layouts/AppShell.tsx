@@ -63,7 +63,7 @@ export function AppShell({
 
   return (
     <div className="flex min-h-screen bg-background">
-      <aside className="fixed inset-y-0 left-0 flex w-64 flex-col border-r border-sidebar-border bg-sidebar">
+      <aside className="fixed inset-y-0 left-0 flex w-64 flex-col border-r border-sidebar-border bg-sidebar print:hidden">
         <div className="px-5 py-5">
           <img
             src="/ong-teng-logo.png"
@@ -118,7 +118,7 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="ml-64 flex flex-1 flex-col">{children}</div>
+      <div className="ml-64 flex flex-1 flex-col print:ml-0">{children}</div>
     </div>
   );
 }

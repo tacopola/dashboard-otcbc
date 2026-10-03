@@ -13,6 +13,7 @@ const publicColumns = {
   role: users.role,
   active: users.active,
   lastLoginAt: users.lastLoginAt,
+  totpEnabled: users.totpEnabled,
   createdAt: users.createdAt,
 };
 
@@ -23,6 +24,7 @@ export type PublicUser = {
   role: Role;
   active: boolean;
   lastLoginAt: Date | null;
+  totpEnabled: boolean;
   createdAt: Date;
 };
 
@@ -32,6 +34,17 @@ export function list(): Promise<PublicUser[]> {
 
 export async function findById(id: number): Promise<PublicUser | undefined> {
   const [row] = await db.select(publicColumns).from(users).where(eq(users.id, id));
+  return row;
+}
+
+/** Includes the encrypted 2FA secret — for the sign-in code step only. */
+export async function findByIdWithSecret(id: number) {
+  const [row] = await db.select().from(users).where(eq(users.id, id));
+  return row;
+}
+
+export async function findByEmail(email: string) {
+  const [row] = await db.select(publicColumns).from(users).where(eq(users.email, email));
   return row;
 }
 

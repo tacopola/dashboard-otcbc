@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "../../db";
 import { employeeCertifications, employees } from "../../db/schema";
 import type { EmployeeType } from "../employees/employee.schema";
@@ -6,18 +6,23 @@ import type { EmployeeType } from "../employees/employee.schema";
 type NewEmployeeCertificate = typeof employeeCertifications.$inferInsert;
 
 /** Records with their certification type, optionally only for one kind of employee. */
-export function listWithCertification(filter: { employeeType?: EmployeeType } = {}) {
-  const { employeeType } = filter;
+export function listWithCertification(
+  filter: { employeeType?: EmployeeType; employeeId?: number } = {}
+) {
+  const { employeeType, employeeId } = filter;
   return db.query.employeeCertifications.findMany({
-    where: employeeType
-      ? inArray(
-          employeeCertifications.employeeId,
-          db
-            .select({ id: employees.id })
-            .from(employees)
-            .where(eq(employees.employeeType, employeeType))
-        )
-      : undefined,
+    where: and(
+      employeeType
+        ? inArray(
+            employeeCertifications.employeeId,
+            db
+              .select({ id: employees.id })
+              .from(employees)
+              .where(eq(employees.employeeType, employeeType))
+          )
+        : undefined,
+      employeeId ? eq(employeeCertifications.employeeId, employeeId) : undefined
+    ),
     with: { certification: true },
     orderBy: employeeCertifications.id,
   });
@@ -29,6 +34,14 @@ export async function findById(id: number) {
     .from(employeeCertifications)
     .where(eq(employeeCertifications.id, id));
   return row;
+}
+
+/** One INSERT for all rows: either every row is created or none is. */
+export function createMany(values: NewEmployeeCertificate[]) {
+  return db
+    .insert(employeeCertifications)
+    .values(values)
+    .returning({ id: employeeCertifications.id });
 }
 
 export async function create(values: NewEmployeeCertificate) {

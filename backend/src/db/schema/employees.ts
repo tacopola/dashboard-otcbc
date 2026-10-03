@@ -20,6 +20,8 @@ export const employees = pgTable(
     workPassType: workPassTypeEnum("work_pass_type"),
     workPassNumber: varchar("work_pass_number", { length: 50 }),
     workPassExpiry: date("work_pass_expiry"),
+    // Expiry only — the passport number is personal data we don't need to keep.
+    passportExpiry: date("passport_expiry"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
   (t) => [index("employees_project_id_idx").on(t.projectId)]
