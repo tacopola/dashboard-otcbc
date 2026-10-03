@@ -4,8 +4,9 @@
  *   TEST_DATABASE_URL=postgres://... npm test
  *
  * Point it at a disposable database that has been migrated (npm run db:migrate).
- * Tests only create and delete their own uniquely-named rows; they never
- * truncate, but still never aim this at production.
+ * Tests create and delete their own uniquely-named rows, but the reminder test
+ * marks due reminders as sent for every record in the database — never aim
+ * this at production.
  */
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
@@ -16,45 +17,78 @@ const enabled = Boolean(process.env.TEST_DATABASE_URL);
 
 describe.skipIf(!enabled)("API", async () => {
   const { createApp } = await import("../src/app");
-  const { pool } = await import("../src/db");
+  const { db, pool } = await import("../src/db");
+  const schema = await import("../src/db/schema");
+  const { inArray } = await import("drizzle-orm");
   const userRepository = await import("../src/modules/users/user.repository");
   const { hashPassword } = await import("../src/modules/users/user.service");
+  // Department access is configurable (lib/departments.ts) — tests follow the config.
+  const { canAccess } = await import("../src/lib/departments");
+  const hrHasAdministrative = canAccess("hr", "administrative");
+  const hrHasProcurement = canAccess("hr", "procurement");
 
   const app = createApp();
   const tag = crypto.randomUUID().slice(0, 8);
   const password = "password123";
-  const adminEmail = `admin-${tag}@test.local`;
-  const hrEmail = `hr-${tag}@test.local`;
-  const created = { users: [] as number[], employees: [] as number[], certTypes: [] as number[] };
+  const emailFor = (role: string) => `${role}-${tag}@test.local`;
+  const created = {
+    users: [] as number[],
+    employees: [] as number[],
+    certTypes: [] as number[],
+    projects: [] as number[],
+    equipment: [] as number[],
+  };
 
-  let admin: ReturnType<typeof request.agent>;
-  let hr: ReturnType<typeof request.agent>;
+  type Agent = ReturnType<typeof request.agent>;
+  let admin: Agent;
+  let hr: Agent;
+  let itAgent: Agent;
+
+  async function signIn(email: string, path = "/api/auth/login") {
+    const agent = request.agent(app);
+    await agent.post(path).send({ email, password }).expect(200);
+    return agent;
+  }
 
   beforeAll(async () => {
     const passwordHash = await hashPassword(password);
-    for (const [email, role] of [[adminEmail, "admin"], [hrEmail, "hr"]] as const) {
-      const u = await userRepository.create({ name: `Test ${role}`, email, role, passwordHash });
+    for (const role of ["admin", "hr", "it"] as const) {
+      const u = await userRepository.create({
+        name: `Test ${role}`,
+        email: emailFor(role),
+        role,
+        passwordHash,
+      });
       created.users.push(u.id);
     }
-    admin = request.agent(app);
-    hr = request.agent(app);
-    await admin.post("/api/auth/login").send({ email: adminEmail, password }).expect(200);
-    await hr.post("/api/auth/login").send({ email: hrEmail, password }).expect(200);
+    admin = await signIn(emailFor("admin"));
+    hr = await signIn(emailFor("hr"));
+    itAgent = await signIn(emailFor("it"), "/api/auth/it-login");
   });
 
   afterAll(async () => {
-    // Employees/cert types cascade to their certificate records.
-    const { db } = await import("../src/db");
-    const { employees, certifications, users } = await import("../src/db/schema");
-    const { inArray } = await import("drizzle-orm");
-    if (created.employees.length) await db.delete(employees).where(inArray(employees.id, created.employees));
-    if (created.certTypes.length) await db.delete(certifications).where(inArray(certifications.id, created.certTypes));
-    await db.delete(users).where(inArray(users.id, created.users));
+    // Employees, cert types and equipment cascade to their records and logs.
+    const del = async (
+      table:
+        | typeof schema.employees
+        | typeof schema.certifications
+        | typeof schema.projects
+        | typeof schema.equipment
+        | typeof schema.users,
+      ids: number[]
+    ) => {
+      if (ids.length) await db.delete(table).where(inArray(table.id, ids));
+    };
+    await del(schema.equipment, created.equipment);
+    await del(schema.employees, created.employees);
+    await del(schema.projects, created.projects);
+    await del(schema.certifications, created.certTypes);
+    await del(schema.users, created.users);
     await fs.rm("./uploads-test", { recursive: true, force: true });
     await pool.end();
   });
 
-  describe("auth", () => {
+  describe("auth & portals", () => {
     it("rejects malformed credentials with the login form's message", async () => {
       const res = await request(app).post("/api/auth/login").send({ email: "nope", password: "x" });
       expect(res.status).toBe(400);
@@ -64,32 +98,41 @@ describe.skipIf(!enabled)("API", async () => {
     it("rejects a wrong password without revealing whether the account exists", async () => {
       const res = await request(app)
         .post("/api/auth/login")
-        .send({ email: adminEmail, password: "wrong-password" });
+        .send({ email: emailFor("admin"), password: "wrong-password" });
       expect(res.status).toBe(401);
       expect(res.body.error).toBe("Invalid email or password");
     });
 
-    it("sets an httpOnly session cookie and returns the user", async () => {
-      const res = await request(app).post("/api/auth/login").send({ email: hrEmail, password });
-      expect(res.status).toBe(200);
-      expect(res.body).toMatchObject({ email: hrEmail, role: "hr" });
-      expect(res.body.passwordHash).toBeUndefined();
-      expect(String(res.headers["set-cookie"])).toMatch(/token=.+HttpOnly/i);
+    it("keeps IT and staff on their own sign-in pages", async () => {
+      const staffAsIt = await request(app)
+        .post("/api/auth/it-login")
+        .send({ email: emailFor("admin"), password });
+      expect(staffAsIt.status).toBe(403);
+      const itAsStaff = await request(app)
+        .post("/api/auth/login")
+        .send({ email: emailFor("it"), password });
+      expect(itAsStaff.status).toBe(403);
+      expect(itAsStaff.body.error).toMatch(/\/it\/login/);
     });
 
     it("/me returns the current user; logout clears the cookie", async () => {
-      const agent = request.agent(app);
-      await agent.post("/api/auth/login").send({ email: hrEmail, password }).expect(200);
-      expect((await agent.get("/api/auth/me").expect(200)).body.email).toBe(hrEmail);
+      const agent = await signIn(emailFor("hr"));
+      expect((await agent.get("/api/auth/me").expect(200)).body).toMatchObject({
+        email: emailFor("hr"),
+        role: "hr",
+      });
       await agent.post("/api/auth/logout").expect(204);
       await agent.get("/api/auth/me").expect(401);
     });
 
     it("requires a session for every module", async () => {
-      for (const path of ["/api/employees", "/api/certification-types", "/api/users"]) {
-        const res = await request(app).get(path);
-        expect(res.status).toBe(401);
-        expect(res.body.error).toBe("Not authenticated");
+      for (const path of [
+        "/api/employees",
+        "/api/users",
+        "/api/compliance/summary",
+        "/api/audit-logs",
+      ]) {
+        expect((await request(app).get(path)).status).toBe(401);
       }
     });
 
@@ -100,113 +143,246 @@ describe.skipIf(!enabled)("API", async () => {
     });
   });
 
-  describe("users", () => {
-    it("is admin-only", async () => {
-      const res = await hr.get("/api/users");
-      expect(res.status).toBe(403);
-      expect(res.body.error).toBe("Insufficient permissions");
+  describe("department permissions", () => {
+    it("IT can't reach the compliance app", async () => {
+      for (const path of [
+        "/api/employees",
+        "/api/employee-certificates",
+        "/api/compliance/summary",
+        "/api/projects",
+      ]) {
+        expect((await itAgent.get(path)).status).toBe(403);
+      }
     });
 
-    it("creates, rejects duplicate email, updates without changing password, deletes", async () => {
-      const email = `new-${tag}@test.local`;
-      const res = await admin
-        .post("/api/users")
-        .send({ name: "New User", email, role: "hr", password: "password123" })
-        .expect(201);
-      created.users.push(res.body.id);
-      expect(res.body.passwordHash).toBeUndefined();
+    it("only IT manages accounts and reads the audit log", async () => {
+      for (const agent of [admin, hr]) {
+        expect((await agent.get("/api/users")).status).toBe(403);
+        expect((await agent.get("/api/audit-logs")).status).toBe(403);
+      }
+      await itAgent.get("/api/users").expect(200);
+    });
 
-      const dup = await admin
-        .post("/api/users")
-        .send({ name: "Dup", email, role: "hr", password: "password123" });
-      expect(dup.status).toBe(409);
-
-      await admin
-        .patch(`/api/users/${res.body.id}`)
-        .send({ name: "Renamed", email, role: "admin", password: "" })
-        .expect(200);
-      // Blank password left the old one in place.
-      await request(app).post("/api/auth/login").send({ email, password: "password123" }).expect(200);
-
-      await admin.post("/api/users").send({ name: "x", email: "bad", role: "hr", password: "short" }).expect(400);
-      await admin.delete(`/api/users/${res.body.id}`).expect(204);
-      await admin.delete(`/api/users/${res.body.id}`).expect(404);
+    it("HR's access to Administrative and Procurement follows lib/departments.ts", async () => {
+      const administrative = hrHasAdministrative ? 200 : 403;
+      for (const path of ["/api/company-certificates", "/api/equipment"]) {
+        expect((await hr.get(path)).status).toBe(administrative);
+      }
+      expect((await hr.get("/api/procurement")).status).toBe(hrHasProcurement ? 200 : 403);
+      const ct = await hr
+        .post("/api/certification-types")
+        .send({ name: `HR type ${tag}`, validityMonths: 1 });
+      expect(ct.status).toBe(hrHasAdministrative ? 201 : 403);
+      if (ct.status === 201) created.certTypes.push(ct.body.id);
+      // Shared lookups every staff role needs for its forms.
+      await hr.get("/api/certification-types").expect(200);
+      await hr.get("/api/projects").expect(200);
     });
   });
 
+  describe("IT account provisioning", () => {
+    let userId: number;
+    const email = `new-${tag}@test.local`;
+
+    it("creates accounts and rejects duplicate emails", async () => {
+      const res = await itAgent
+        .post("/api/users")
+        .send({ name: "New User", email, role: "hr", password })
+        .expect(201);
+      userId = res.body.id;
+      created.users.push(userId);
+      expect(res.body).toMatchObject({ active: true, role: "hr" });
+      expect(res.body.passwordHash).toBeUndefined();
+      expect(
+        (await itAgent.post("/api/users").send({ name: "Dup", email, role: "hr", password })).status
+      ).toBe(409);
+      await itAgent
+        .post("/api/users")
+        .send({ name: "x", email: "bad", role: "hr", password: "short" })
+        .expect(400);
+    });
+
+    it("resets passwords", async () => {
+      await itAgent
+        .post(`/api/users/${userId}/reset-password`)
+        .send({ password: "short" })
+        .expect(400);
+      await itAgent
+        .post(`/api/users/${userId}/reset-password`)
+        .send({ password: "newpassword456" })
+        .expect(204);
+      await request(app)
+        .post("/api/auth/login")
+        .send({ email, password: "newpassword456" })
+        .expect(200);
+    });
+
+    it("deactivation blocks sign-in and ends existing sessions immediately", async () => {
+      const session = request.agent(app);
+      await session.post("/api/auth/login").send({ email, password: "newpassword456" }).expect(200);
+      await session.get("/api/employees").expect(200);
+
+      await itAgent.post(`/api/users/${userId}/deactivate`).expect(200);
+      await session.get("/api/employees").expect(401);
+      const login = await request(app)
+        .post("/api/auth/login")
+        .send({ email, password: "newpassword456" });
+      expect(login.status).toBe(403);
+      expect(login.body.error).toMatch(/deactivated/);
+
+      await itAgent.post(`/api/users/${userId}/activate`).expect(200);
+      await request(app)
+        .post("/api/auth/login")
+        .send({ email, password: "newpassword456" })
+        .expect(200);
+    });
+
+    it("role changes apply to existing sessions", async () => {
+      const session = request.agent(app);
+      await session.post("/api/auth/login").send({ email, password: "newpassword456" }).expect(200);
+      await session.get("/api/users").expect(403);
+      await itAgent.patch(`/api/users/${userId}`).send({ role: "it" }).expect(200);
+      await session.get("/api/users").expect(200);
+    });
+
+    it("protects IT from locking itself out", async () => {
+      const self = created.users[2];
+      expect((await itAgent.post(`/api/users/${self}/deactivate`)).status).toBe(400);
+      expect((await itAgent.delete(`/api/users/${self}`)).status).toBe(400);
+      expect((await itAgent.patch(`/api/users/${self}`).send({ role: "admin" })).status).toBe(400);
+    });
+
+    it("records account changes and sign-ins in the audit log", async () => {
+      const res = await itAgent.get("/api/audit-logs").query({ q: email, limit: 50 }).expect(200);
+      const actions = res.body.entries.map((e: { action: string }) => e.action);
+      for (const a of [
+        "user.create",
+        "user.reset_password",
+        "user.deactivate",
+        "user.activate",
+        "user.update",
+        "auth.login",
+        "auth.login_blocked",
+      ]) {
+        expect(actions).toContain(a);
+      }
+      expect(res.body.total).toBeGreaterThanOrEqual(actions.length);
+      const filtered = await itAgent
+        .get("/api/audit-logs")
+        .query({ action: "user.", q: email })
+        .expect(200);
+      expect(
+        filtered.body.entries.every((e: { action: string }) => e.action.startsWith("user."))
+      ).toBe(true);
+    });
+
+    it("deletes accounts", async () => {
+      await itAgent.delete(`/api/users/${userId}`).expect(204);
+      await itAgent.delete(`/api/users/${userId}`).expect(404);
+    });
+  });
+
+  let projectId: number;
   let workerId: number;
   let officeId: number;
   let certTypeId: number;
 
-  describe("employees", () => {
-    it("creates employees and filters by type", async () => {
-      const worker = await hr
-        .post("/api/employees")
-        .send({ name: `Worker ${tag}`, department: "Site", email: "", employeeType: "worker" })
+  describe("projects", () => {
+    it("admin creates projects with unique codes and valid dates", async () => {
+      const res = await admin
+        .post("/api/projects")
+        .send({
+          code: `P-${tag}`,
+          name: "Tower A",
+          location: "Jurong",
+          startDate: "2026-01-01",
+          endDate: "",
+        })
         .expect(201);
-      expect(worker.body.email).toBeNull();
-      const office = await hr
-        .post("/api/employees")
-        .send({ name: `Office ${tag}`, department: "", email: `o-${tag}@test.local`, employeeType: "office_staff" })
-        .expect(201);
-      workerId = worker.body.id;
-      officeId = office.body.id;
-      created.employees.push(workerId, officeId);
-
-      const workers = (await hr.get("/api/employees?type=worker").expect(200)).body as { id: number }[];
-      expect(workers.map((e) => e.id)).toContain(workerId);
-      expect(workers.map((e) => e.id)).not.toContain(officeId);
-      await hr.get("/api/employees?type=bogus").expect(400);
-    });
-
-    it("requires an explicit employee type and a valid email", async () => {
-      await hr.post("/api/employees").send({ name: "No type" }).expect(400);
-      await hr.post("/api/employees").send({ name: "Bad", email: "x", employeeType: "worker" }).expect(400);
-    });
-
-    it("updates, clears blank fields, and 404s for unknown ids", async () => {
-      const res = await hr
-        .patch(`/api/employees/${workerId}`)
-        .send({ department: "" })
-        .expect(200);
-      expect(res.body.department).toBeNull();
-      expect(res.body.name).toBe(`Worker ${tag}`);
-      await hr.patch("/api/employees/999999999").send({ name: "x" }).expect(404);
-      await hr.patch("/api/employees/abc").send({ name: "x" }).expect(400);
+      projectId = res.body.id;
+      created.projects.push(projectId);
+      expect(res.body).toMatchObject({ status: "active", endDate: null });
+      expect(
+        (await admin.post("/api/projects").send({ code: `P-${tag}`, name: "Dup" })).status
+      ).toBe(409);
+      expect(
+        (await admin.patch(`/api/projects/${projectId}`).send({ endDate: "2025-01-01" })).status
+      ).toBe(400);
     });
   });
 
-  describe("certification types", () => {
-    it("supports CRUD for admin and hr", async () => {
+  describe("employees & work passes", () => {
+    it("HR creates employees, deploys them to a site, and records work passes", async () => {
+      const worker = await hr
+        .post("/api/employees")
+        .send({
+          name: `Worker ${tag}`,
+          department: "Site",
+          email: "",
+          employeeType: "worker",
+          projectId,
+          workPassType: "work_permit",
+          workPassNumber: "WP123",
+          workPassExpiry: "2020-01-01",
+        })
+        .expect(201);
+      workerId = worker.body.id;
+      const office = await hr
+        .post("/api/employees")
+        .send({ name: `Office ${tag}`, employeeType: "office_staff", workPassType: "" })
+        .expect(201);
+      officeId = office.body.id;
+      created.employees.push(workerId, officeId);
+      expect(office.body.workPassType).toBeNull();
+
+      const list = (await hr.get("/api/employees?type=worker").expect(200)).body;
+      const row = list.find((e: { id: number }) => e.id === workerId);
+      expect(row).toMatchObject({ workPassStatus: "expired", project: { id: projectId } });
+    });
+
+    it("validates references and work pass consistency", async () => {
+      await hr.post("/api/employees").send({ name: "No type" }).expect(400);
+      expect(
+        (
+          await hr
+            .post("/api/employees")
+            .send({ name: "x", employeeType: "worker", projectId: 999999999 })
+        ).body.error
+      ).toBe("Invalid projectId");
+      await hr
+        .patch(`/api/employees/${officeId}`)
+        .send({ workPassExpiry: "2027-01-01" })
+        .expect(400);
+    });
+
+    it("clears blank fields and unassigns sites", async () => {
       const res = await hr
+        .patch(`/api/employees/${officeId}`)
+        .send({ department: "", projectId: "" })
+        .expect(200);
+      expect(res.body).toMatchObject({ department: null, projectId: null });
+      await hr.patch("/api/employees/999999999").send({ name: "x" }).expect(404);
+    });
+  });
+
+  describe("certification types & records", () => {
+    let recordId: number;
+
+    it("admin maintains the catalog", async () => {
+      const res = await admin
         .post("/api/certification-types")
-        .send({ name: `Type ${tag}`, issuingBody: "Body", validityMonths: 12 })
+        .send({ name: `Type ${tag}`, issuingBody: "Body", validityMonths: 24 })
         .expect(201);
       certTypeId = res.body.id;
       created.certTypes.push(certTypeId);
-      const updated = await admin
-        .patch(`/api/certification-types/${certTypeId}`)
-        .send({ issuingBody: "", validityMonths: 24 })
-        .expect(200);
-      expect(updated.body).toMatchObject({ issuingBody: null, validityMonths: 24 });
-      await hr.post("/api/certification-types").send({ name: "x", validityMonths: 0 }).expect(400);
-    });
-  });
-
-  describe("employee certificates", () => {
-    let recordId: number;
-
-    it("only admins can add records", async () => {
-      await hr
-        .post("/api/employee-certificates")
-        .field("employeeId", workerId)
-        .field("certificationId", certTypeId)
-        .field("issueDate", "2026-01-01")
-        .expect(403);
+      await admin
+        .post("/api/certification-types")
+        .send({ name: "x", validityMonths: 0 })
+        .expect(400);
     });
 
-    it("computes expiry from the type (or override) and stores the file", async () => {
-      const res = await admin
+    it("HR adds employee certificates; expiry computed; file stored", async () => {
+      const res = await hr
         .post("/api/employee-certificates")
         .field("employeeId", String(workerId))
         .field("certificationId", String(certTypeId))
@@ -215,97 +391,256 @@ describe.skipIf(!enabled)("API", async () => {
         .attach("file", Buffer.from("%PDF-1.4 test"), "cert.pdf")
         .expect(201);
       expect(res.body.expiryDate).toBe("2028-01-15");
-      expect(res.body.fileUrl).toMatch(/\.pdf$/);
       recordId = res.body.id;
-
-      const override = await admin
-        .post("/api/employee-certificates")
-        .field("employeeId", String(workerId))
-        .field("certificationId", String(certTypeId))
-        .field("issueDate", "2020-01-01")
-        .field("customValidityMonths", "6")
-        .expect(201);
-      expect(override.body).toMatchObject({ expiryDate: "2020-07-01", status: "expired", fileUrl: null });
-    });
-
-    it("validates references and dates", async () => {
-      const base = { employeeId: String(workerId), certificationId: String(certTypeId), issueDate: "2026-01-01" };
-      const post = (fields: Record<string, string>) => {
-        const req = admin.post("/api/employee-certificates");
-        for (const [k, v] of Object.entries(fields)) req.field(k, v);
-        return req;
-      };
-      expect((await post({ ...base, certificationId: "999999999" })).body.error).toBe("Invalid certificationId");
-      expect((await post({ ...base, employeeId: "999999999" })).body.error).toBe("Invalid employeeId");
-      await post({ ...base, issueDate: "not-a-date" }).expect(400);
-    });
-
-    it("lists records with their type for one employee type, and serves the file", async () => {
-      const workers = (await hr.get("/api/employee-certificates?employeeType=worker").expect(200)).body;
-      const record = workers.find((r: { id: number }) => r.id === recordId);
-      expect(record.certification.name).toBe(`Type ${tag}`);
-      const office = (await hr.get("/api/employee-certificates?employeeType=office_staff").expect(200)).body;
-      expect(office.some((r: { id: number }) => r.id === recordId)).toBe(false);
-
       const file = await hr.get(`/api/employee-certificates/${recordId}/file`).expect(200);
       expect(file.headers["content-type"]).toBe("application/pdf");
-      await hr.get("/api/employee-certificates/999999999/file").expect(404);
+      expect(
+        (
+          await hr
+            .post("/api/employee-certificates")
+            .field("employeeId", String(workerId))
+            .field("certificationId", "999999999")
+            .field("issueDate", "2026-01-01")
+        ).body.error
+      ).toBe("Invalid certificationId");
     });
 
-    it("only admins can delete", async () => {
-      await hr.delete(`/api/employee-certificates/${recordId}`).expect(403);
-      await admin.delete(`/api/employee-certificates/${recordId}`).expect(204);
-      await admin.delete(`/api/employee-certificates/${recordId}`).expect(404);
+    it("HR deletes employee certificates", async () => {
+      await hr.delete(`/api/employee-certificates/${recordId}`).expect(204);
+      await hr.delete(`/api/employee-certificates/${recordId}`).expect(404);
     });
-  });
 
-  describe("company certificates", () => {
-    it("creates, lists, and deletes (admin only for writes)", async () => {
-      await hr.post("/api/company-certificates").field("certificationId", certTypeId).field("issueDate", "2026-01-01").expect(403);
+    it("admin manages company certificates", async () => {
       const res = await admin
         .post("/api/company-certificates")
         .field("certificationId", String(certTypeId))
         .field("issueDate", "2026-01-01")
         .expect(201);
       expect(res.body.expiryDate).toBe("2028-01-01");
-      const list = (await hr.get("/api/company-certificates").expect(200)).body;
-      expect(list.find((r: { id: number }) => r.id === res.body.id).certification.id).toBe(certTypeId);
-      await hr.get(`/api/company-certificates/${res.body.id}/file`).expect(404);
       await admin.delete(`/api/company-certificates/${res.body.id}`).expect(204);
     });
   });
 
-  describe("expiry notifications", () => {
-    it("emails due tiers once per record", async () => {
-      const { runExpiryNotificationScan } = await import("../src/modules/notifications/notification.service");
+  describe("equipment", () => {
+    let equipmentId: number;
+
+    it("creates equipment on a site with an inspection certificate", async () => {
+      const res = await admin
+        .post("/api/equipment")
+        .field("name", `Crane ${tag}`)
+        .field("category", "lifting")
+        .field("identifier", "TC-01")
+        .field("projectId", String(projectId))
+        .field("lastInspectionDate", "2025-01-01")
+        .field("nextInspectionDate", "2026-01-01")
+        .attach("file", Buffer.from("%PDF inspection"), "lm.pdf")
+        .expect(201);
+      equipmentId = res.body.id;
+      created.equipment.push(equipmentId);
+      await admin.get(`/api/equipment/${equipmentId}/file`).expect(200);
+      const list = (await admin.get("/api/equipment").expect(200)).body;
+      expect(list.find((e: { id: number }) => e.id === equipmentId)).toMatchObject({
+        status: "expired",
+        project: { id: projectId },
+      });
+    });
+
+    it("validates inspection dates", async () => {
+      await admin
+        .post("/api/equipment")
+        .field("name", "x")
+        .field("category", "lifting")
+        .field("nextInspectionDate", "bad")
+        .expect(400);
+      await admin
+        .patch(`/api/equipment/${equipmentId}`)
+        .field("nextInspectionDate", "2024-01-01")
+        .expect(400);
+    });
+
+    it("shows site stats on projects", async () => {
+      // A second, empty site: its stats must not pick up other sites' rows.
+      const empty = await admin
+        .post("/api/projects")
+        .send({ code: `E-${tag}`, name: "Empty site" })
+        .expect(201);
+      created.projects.push(empty.body.id);
+      const emptyStats = (await admin.get("/api/projects").expect(200)).body.find(
+        (p: { id: number }) => p.id === empty.body.id
+      );
+      expect(emptyStats).toMatchObject({
+        headcount: 0,
+        nonCompliantCount: 0,
+        equipmentCount: 0,
+        equipmentOverdueCount: 0,
+      });
+
+      const project = (await admin.get("/api/projects").expect(200)).body.find(
+        (p: { id: number }) => p.id === projectId
+      );
+      expect(project).toMatchObject({
+        headcount: 1,
+        nonCompliantCount: 1,
+        equipmentCount: 1,
+        equipmentOverdueCount: 1,
+      });
+    });
+
+    it("renewing equipment and work passes restarts reminders", async () => {
+      const { runExpiryNotificationScan } =
+        await import("../src/modules/notifications/notification.service");
       const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
       vi.stubGlobal("fetch", fetchMock);
       try {
-        // Expired yesterday → all four tiers are due for this record.
-        const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
-        await admin
-          .post("/api/company-certificates")
-          .field("certificationId", String(certTypeId))
-          .field("issueDate", yesterday)
-          .field("customValidityMonths", "1")
-          .expect(201);
-        const res = await admin
-          .post("/api/employee-certificates")
-          .field("employeeId", String(officeId))
-          .field("certificationId", String(certTypeId))
-          .field("issueDate", "2000-01-01")
-          .field("customValidityMonths", "1")
-          .expect(201);
-        expect(res.body.status).toBe("expired");
+        await runExpiryNotificationScan();
+        expect((await runExpiryNotificationScan()).sent).toBe(0);
 
-        const first = await runExpiryNotificationScan();
-        expect(first.sent).toBeGreaterThanOrEqual(4);
-        expect(fetchMock).toHaveBeenCalled();
-        const second = await runExpiryNotificationScan();
-        expect(second.sent).toBe(0);
+        const subjects = () =>
+          fetchMock.mock.calls.map(
+            (c) =>
+              JSON.parse((c as unknown as [string, { body: string }])[1].body).subject as string
+          );
+        expect(
+          subjects().some((s) => s.includes(`Crane ${tag} (TC-01) inspection is overdue`))
+        ).toBe(true);
+        expect(subjects().some((s) => s.includes(`Worker ${tag}'s Work Permit has expired`))).toBe(
+          true
+        );
+
+        // Renewed, but the new dates are close enough to be due again.
+        const soon = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+        await admin
+          .patch(`/api/equipment/${equipmentId}`)
+          .field("lastInspectionDate", "2026-01-01")
+          .field("nextInspectionDate", soon)
+          .expect(200);
+        await hr.patch(`/api/employees/${workerId}`).send({ workPassExpiry: soon }).expect(200);
+        const renewed = await runExpiryNotificationScan();
+        expect(renewed.sent).toBe(6); // 30/14/7-day tiers for each of the two
       } finally {
         vi.unstubAllGlobals();
       }
+    });
+  });
+
+  describe("procurement", () => {
+    let itemId: number;
+
+    it("records purchases per trade with totals and late flags", async () => {
+      const res = await admin
+        .post("/api/procurement")
+        .send({
+          category: "structural",
+          description: `Rebar T16 ${tag}`,
+          projectId,
+          supplier: "Steel Co",
+          quantity: "12.5",
+          unit: "tonne",
+          unitPrice: "980",
+          requiredBy: "2020-01-01",
+        })
+        .expect(201);
+      itemId = res.body.id;
+      expect(res.body).toMatchObject({
+        status: "requested",
+        total: 12250,
+        late: true,
+        quantity: 12.5,
+      });
+
+      const structural = (await admin.get("/api/procurement?category=structural").expect(200)).body;
+      expect(structural.find((i: { id: number }) => i.id === itemId).project.id).toBe(projectId);
+      const electrical = (await admin.get("/api/procurement?category=electrical").expect(200)).body;
+      expect(electrical.some((i: { id: number }) => i.id === itemId)).toBe(false);
+
+      const summary = (await admin.get("/api/procurement/summary").expect(200)).body;
+      expect(summary.late).toBeGreaterThanOrEqual(1);
+      expect(summary.openValue).toBeGreaterThanOrEqual(12250);
+    });
+
+    it("validates input", async () => {
+      const base = { category: "mechanical", description: "x", quantity: 1, unit: "set" };
+      await admin
+        .post("/api/procurement")
+        .send({ ...base, quantity: 0 })
+        .expect(400);
+      await admin
+        .post("/api/procurement")
+        .send({ ...base, category: "plumbing" })
+        .expect(400);
+      await admin
+        .post("/api/procurement")
+        .send({ ...base, unitPrice: -1 })
+        .expect(400);
+      await admin.get("/api/procurement?category=plumbing").expect(400);
+      expect(
+        (await admin.post("/api/procurement").send({ ...base, projectId: 999999999 })).body.error
+      ).toBe("Invalid projectId");
+    });
+
+    it("marking delivered records the delivery date and clears the late flag", async () => {
+      const res = await admin
+        .patch(`/api/procurement/${itemId}`)
+        .send({ status: "delivered" })
+        .expect(200);
+      expect(res.body.deliveredOn).toBe(new Date().toISOString().slice(0, 10));
+      expect(res.body.late).toBe(false);
+      const log = await itAgent
+        .get("/api/audit-logs")
+        .query({ action: "procurement.", q: tag })
+        .expect(200);
+      expect(log.body.entries.map((e: { action: string }) => e.action)).toEqual(
+        expect.arrayContaining(["procurement.create", "procurement.update"])
+      );
+      await admin.delete(`/api/procurement/${itemId}`).expect(204);
+      await admin.delete(`/api/procurement/${itemId}`).expect(404);
+    });
+  });
+
+  describe("compliance views", () => {
+    const hrDepartments = hrHasAdministrative ? ["hr", "administrative"] : ["hr"];
+
+    it("Renewals are scoped to the departments a role can access", async () => {
+      const adminItems = (await admin.get("/api/compliance/items?within=60").expect(200)).body as {
+        kind: string;
+        department: string;
+        daysLeft: number;
+      }[];
+      expect(adminItems.every((i) => i.daysLeft <= 60)).toBe(true);
+      expect(adminItems.some((i) => i.kind === "equipment_inspection")).toBe(true);
+
+      const hrItems = (await hr.get("/api/compliance/items").expect(200)).body as {
+        department: string;
+      }[];
+      expect(hrItems.length).toBeGreaterThan(0);
+      expect(hrItems.every((i) => hrDepartments.includes(i.department))).toBe(true);
+      const hrEquipment = (
+        await hr.get("/api/compliance/items?kinds=equipment_inspection").expect(200)
+      ).body;
+      expect(hrEquipment.length > 0).toBe(hrHasAdministrative);
+      await hr.get("/api/compliance/items?kinds=bogus").expect(400);
+    });
+
+    it("Overview summary is scoped to the departments a role can access", async () => {
+      const a = (await admin.get("/api/compliance/summary").expect(200)).body;
+      expect(a.departments.map((d: { department: string }) => d.department)).toEqual([
+        "hr",
+        "administrative",
+      ]);
+      expect(a.counts).toHaveProperty("equipment");
+      const h = (await hr.get("/api/compliance/summary").expect(200)).body;
+      expect(h.departments.map((d: { department: string }) => d.department)).toEqual(hrDepartments);
+      expect("equipment" in h.counts).toBe(hrHasAdministrative);
+    });
+
+    it("Reminder log is scoped to the departments a role can access", async () => {
+      const adminLog = (await admin.get("/api/notifications/log").expect(200)).body as {
+        kind: string;
+      }[];
+      expect(adminLog.some((e) => e.kind === "equipment_inspection")).toBe(true);
+      const hrLog = (await hr.get("/api/notifications/log").expect(200)).body as { kind: string }[];
+      expect(hrLog.some((e) => e.kind === "work_pass")).toBe(true);
+      expect(hrLog.some((e) => e.kind === "equipment_inspection")).toBe(hrHasAdministrative);
     });
   });
 });

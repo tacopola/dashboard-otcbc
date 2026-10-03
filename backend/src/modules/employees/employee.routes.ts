@@ -1,9 +1,9 @@
 import { Router } from "express";
-import { requireRole } from "../../middleware/auth.middleware";
+import { requireDepartment } from "../../middleware/auth.middleware";
 import * as employeeController from "./employee.controller";
 
 const router = Router();
-router.use(requireRole("admin", "hr"));
+router.use(requireDepartment("hr"));
 
 router.get("/", employeeController.list);
 router.post("/", employeeController.create);

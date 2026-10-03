@@ -1,6 +1,6 @@
 import { useMemo, useState, useTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { StatusBadge } from "@/components/shared/StatusBadge";
+import { StatusBadge, statusLabel } from "@/components/shared/StatusBadge";
 import { ComplianceBar } from "@/components/shared/ComplianceBar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DownloadButton } from "@/components/shared/DownloadButton";
+import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells";
+import { downloadReport, sheet, yesNo } from "@/lib/report";
+import { useRowSelection } from "@/lib/useRowSelection";
 import { errorMessage } from "@/lib/api";
+import { complianceKey } from "@/features/compliance/api";
 import type { CertType } from "@/features/certification-types/api";
 import {
   createCompanyCertificate,
@@ -32,20 +37,29 @@ import {
 } from "../api";
 
 export function CompanyCertsTable({
-  isAdmin,
+  canEdit,
   records,
   certTypes,
 }: {
-  isAdmin: boolean;
+  canEdit: boolean;
   records: CompanyCertificate[];
   certTypes: CertType[];
 }) {
   const queryClient = useQueryClient();
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: companyCertificatesKey }),
+      queryClient.invalidateQueries({ queryKey: complianceKey }),
+    ]);
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<string>("all");
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState({ certificationId: "", issueDate: "", customValidityMonths: "" });
+  const [form, setForm] = useState({
+    certificationId: "",
+    issueDate: "",
+    customValidityMonths: "",
+  });
   const [file, setFile] = useState<File | null>(null);
 
   const counts = useMemo(
@@ -64,6 +78,21 @@ export function CompanyCertsTable({
       .filter((r) => !q || (r.certification?.name ?? "").toLowerCase().includes(q));
   }, [records, filter, search]);
 
+  const selection = useRowSelection(filtered.map((r) => r.id));
+  const keyOf = (r: CompanyCertificate) => r.id;
+
+  function download() {
+    return downloadReport("company certificates", [
+      sheet("Company certificates", selection.rowsToExport(records, filtered, keyOf), [
+        { header: "Certification", value: (r) => r.certification?.name, width: 28 },
+        { header: "Issued", value: (r) => r.issueDate },
+        { header: "Expires", value: (r) => r.expiryDate },
+        { header: "Status", value: (r) => statusLabel(r.status) },
+        { header: "File attached", value: (r) => yesNo(r.fileUrl) },
+      ]),
+    ]);
+  }
+
   const selectedCertType = certTypes.find((ct) => String(ct.id) === form.certificationId);
 
   function handleAdd(e: React.FormEvent) {
@@ -79,7 +108,7 @@ export function CompanyCertsTable({
         await createCompanyCertificate(data);
         setForm({ certificationId: "", issueDate: "", customValidityMonths: "" });
         setFile(null);
-        await queryClient.invalidateQueries({ queryKey: companyCertificatesKey });
+        await refresh();
       } catch (err) {
         setError(errorMessage(err));
       }
@@ -92,7 +121,7 @@ export function CompanyCertsTable({
     startTransition(async () => {
       try {
         await deleteCompanyCertificate(id);
-        await queryClient.invalidateQueries({ queryKey: companyCertificatesKey });
+        await refresh();
       } catch (err) {
         setError(errorMessage(err));
       }
@@ -109,7 +138,11 @@ export function CompanyCertsTable({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ComplianceBar valid={counts.valid} expiringSoon={counts.expiringSoon} expired={counts.expired} />
+          <ComplianceBar
+            valid={counts.valid}
+            expiringSoon={counts.expiringSoon}
+            expired={counts.expired}
+          />
         </CardContent>
       </Card>
 
@@ -136,10 +169,15 @@ export function CompanyCertsTable({
                 <SelectItem value="expired">Expired</SelectItem>
               </SelectContent>
             </Select>
+            <DownloadButton
+              selectedCount={selection.selectedCount(records, keyOf)}
+              totalCount={filtered.length}
+              onDownload={download}
+            />
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          {isAdmin && (
+          {canEdit && (
             <form
               onSubmit={handleAdd}
               className="flex flex-wrap items-end gap-3 border-b border-border pb-4"
@@ -194,7 +232,10 @@ export function CompanyCertsTable({
                   onChange={(e) => setFile(e.target.files?.[0] ?? null)}
                 />
               </div>
-              <Button type="submit" disabled={!form.certificationId || !form.issueDate || isPending}>
+              <Button
+                type="submit"
+                disabled={!form.certificationId || !form.issueDate || isPending}
+              >
                 Add certificate
               </Button>
             </form>
@@ -203,23 +244,33 @@ export function CompanyCertsTable({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="border-l-4 border-l-transparent">Certification</TableHead>
+                <SelectAllHead selection={selection} className="border-l-4 border-l-transparent" />
+                <TableHead>Certification</TableHead>
                 <TableHead>Issued</TableHead>
                 <TableHead>Expires</TableHead>
                 <TableHead>Status</TableHead>
-                {isAdmin && <TableHead className="text-right">Actions</TableHead>}
+                {canEdit && <TableHead className="text-right">Actions</TableHead>}
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={isAdmin ? 5 : 4} className="py-8 text-center text-muted-foreground">
+                  <TableCell
+                    colSpan={canEdit ? 6 : 5}
+                    className="py-8 text-center text-muted-foreground"
+                  >
                     No company certificates match this filter.
                   </TableCell>
                 </TableRow>
               )}
               {filtered.map((r) => (
                 <TableRow key={r.id}>
+                  <SelectRowCell
+                    selection={selection}
+                    rowKey={r.id}
+                    label={r.certification?.name ?? "certificate"}
+                    className="border-l-4 border-l-transparent"
+                  />
                   <TableCell className="font-medium text-foreground">
                     {r.certification?.name}
                     {r.fileUrl && (
@@ -233,12 +284,16 @@ export function CompanyCertsTable({
                       </a>
                     )}
                   </TableCell>
-                  <TableCell className="tabular-nums text-muted-foreground">{r.issueDate}</TableCell>
-                  <TableCell className="tabular-nums text-muted-foreground">{r.expiryDate}</TableCell>
+                  <TableCell className="tabular-nums text-muted-foreground">
+                    {r.issueDate}
+                  </TableCell>
+                  <TableCell className="tabular-nums text-muted-foreground">
+                    {r.expiryDate}
+                  </TableCell>
                   <TableCell>
                     <StatusBadge status={r.status} />
                   </TableCell>
-                  {isAdmin && (
+                  {canEdit && (
                     <TableCell className="text-right">
                       <Button
                         size="sm"

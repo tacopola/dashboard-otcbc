@@ -6,11 +6,11 @@ import type { EmployeeType } from "./employee.schema";
 type NewEmployee = typeof employees.$inferInsert;
 
 export function list(filter: { type?: EmployeeType } = {}) {
-  return db
-    .select()
-    .from(employees)
-    .where(filter.type ? eq(employees.employeeType, filter.type) : undefined)
-    .orderBy(employees.id);
+  return db.query.employees.findMany({
+    where: filter.type ? eq(employees.employeeType, filter.type) : undefined,
+    with: { project: { columns: { id: true, code: true, name: true } } },
+    orderBy: employees.id,
+  });
 }
 
 export async function findById(id: number) {
@@ -29,6 +29,9 @@ export async function update(id: number, values: Partial<NewEmployee>) {
 }
 
 export async function remove(id: number): Promise<boolean> {
-  const rows = await db.delete(employees).where(eq(employees.id, id)).returning({ id: employees.id });
+  const rows = await db
+    .delete(employees)
+    .where(eq(employees.id, id))
+    .returning({ id: employees.id });
   return rows.length > 0;
 }

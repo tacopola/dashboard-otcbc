@@ -1,9 +1,17 @@
-import { Link, useLocation, useNavigate } from "react-router";
-import { Briefcase, HardHat, Building2, Award, Users as UsersIcon, UserCog, LogOut } from "lucide-react";
+import { NavLink, useNavigate } from "react-router";
+import { LogOut, type LucideIcon } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { useAuthActions, type CurrentUser } from "@/features/auth/api";
+
+export interface NavItem {
+  to: string;
+  label: string;
+  icon: LucideIcon;
+  /** Only highlight on an exact URL match (for "/"-style home links). */
+  end?: boolean;
+}
 
 function initials(name: string) {
   return name
@@ -18,47 +26,45 @@ function initials(name: string) {
 const roleLabels: Record<CurrentUser["role"], string> = {
   admin: "Admin",
   hr: "HR",
+  it: "IT",
 };
 
-const navItems = [
-  { href: "/office-staff-certificates", label: "Office staff certificates", icon: Briefcase },
-  { href: "/worker-certificates", label: "Worker certificates", icon: HardHat },
-  { href: "/company-certificates", label: "Company certificates", icon: Building2 },
-  { href: "/certification-types", label: "Certification types", icon: Award },
-  { href: "/employees", label: "Employees", icon: UsersIcon },
-];
-
+/** Sidebar + content frame shared by the main app and the IT portal. */
 export function AppShell({
   user,
+  nav,
+  portalLabel,
+  loginPath,
   children,
 }: {
   user: CurrentUser;
+  nav: NavItem[];
+  /** Small caption under the logo, e.g. "IT portal". */
+  portalLabel?: string;
+  /** Where signing out lands. */
+  loginPath: string;
   children: React.ReactNode;
 }) {
-  const isAdmin = user.role === "admin";
-  const { pathname } = useLocation();
   const navigate = useNavigate();
   const { logout } = useAuthActions();
 
   async function handleLogout(e: React.FormEvent) {
     e.preventDefault();
     await logout();
-    navigate("/login", { replace: true });
+    navigate(loginPath, { replace: true });
   }
 
-  const navItemClass = (href: string) => {
-    const isActive = pathname === href;
-    return `flex items-center gap-3 rounded-sm px-3 py-2 text-sm font-semibold transition-colors ${
+  const navItemClass = ({ isActive }: { isActive: boolean }) =>
+    `flex items-center gap-3 rounded-sm px-3 py-2 text-sm font-semibold transition-colors ${
       isActive
         ? "bg-primary text-primary-foreground shadow-sm"
         : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-accent-foreground"
     }`;
-  };
 
   return (
     <div className="flex min-h-screen bg-background">
       <aside className="fixed inset-y-0 left-0 flex w-64 flex-col border-r border-sidebar-border bg-sidebar">
-        <div className="flex items-center px-5 py-5">
+        <div className="px-5 py-5">
           <img
             src="/ong-teng-logo.png"
             alt="Ong Teng Chong Building Contractor"
@@ -66,23 +72,22 @@ export function AppShell({
             height={38}
             className="h-9 w-auto"
           />
+          {portalLabel && (
+            <p className="mt-2 text-[11px] font-bold uppercase tracking-wider text-primary">
+              {portalLabel}
+            </p>
+          )}
         </div>
 
         <Separator className="bg-sidebar-border" />
 
         <nav className="flex-1 space-y-1 px-3 py-4">
-          {navItems.map(({ href, label, icon: Icon }) => (
-            <Link key={href} to={href} className={navItemClass(href)}>
+          {nav.map(({ to, label, icon: Icon, end }) => (
+            <NavLink key={to} to={to} end={end} className={navItemClass}>
               <Icon className="h-4 w-4" />
               {label}
-            </Link>
+            </NavLink>
           ))}
-          {isAdmin && (
-            <Link to="/users" className={navItemClass("/users")}>
-              <UserCog className="h-4 w-4" />
-              User accounts
-            </Link>
-          )}
         </nav>
 
         <Separator className="bg-sidebar-border" />

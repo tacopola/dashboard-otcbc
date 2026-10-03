@@ -29,3 +29,23 @@ export const optionalPositiveInt = z.preprocess(
   (v) => (v === "" || v === null ? undefined : v),
   z.coerce.number().int().positive().optional()
 );
+
+/** Optional date from a form: blank becomes null (clears the column). */
+export const optionalIsoDate = z.preprocess(
+  (v) => (v === "" ? null : v),
+  isoDate.nullish().transform((v) => v ?? null)
+);
+
+/**
+ * Optional reference to another row (e.g. a project). Blank or null clears
+ * it; omitted (on an update) leaves it unchanged.
+ */
+export const optionalId = z.preprocess(
+  (v) => (v === "" ? null : v),
+  z.coerce
+    .number()
+    .int()
+    .positive()
+    .nullish()
+    .transform((v) => v ?? null)
+);

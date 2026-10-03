@@ -5,6 +5,6 @@ export default defineConfig({
   out: "./src/db/migrations",
   dialect: "postgresql",
   dbCredentials: {
-    url: process.env.DATABASE_URL || "postgres://certtracker:certtracker@localhost:5432/certtracker",
+    url: process.env.DATABASE_URL || "postgres://dashboard:dashboard@localhost:5432/dashboard",
   },
 });

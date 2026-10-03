@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/api";
 
-export type Role = "admin" | "hr";
+export type Role = "admin" | "hr" | "it";
 
 export interface CurrentUser {
   id: number;
@@ -42,8 +42,9 @@ export function useSessionUser(): CurrentUser {
 export function useAuthActions() {
   const queryClient = useQueryClient();
   return {
-    async login(email: string, password: string) {
-      const user = await api<CurrentUser>("/auth/login", {
+    /** `portal` picks the main app (admin/HR) or the IT portal sign-in. */
+    async login(email: string, password: string, portal: "staff" | "it" = "staff") {
+      const user = await api<CurrentUser>(portal === "it" ? "/auth/it-login" : "/auth/login", {
         method: "POST",
         body: { email, password },
       });

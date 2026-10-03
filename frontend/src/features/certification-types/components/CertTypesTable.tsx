@@ -11,9 +11,14 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { DownloadButton } from "@/components/shared/DownloadButton";
+import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells";
+import { downloadReport, sheet } from "@/lib/report";
+import { useRowSelection } from "@/lib/useRowSelection";
 import { errorMessage } from "@/lib/api";
 import { employeeCertificatesKey } from "@/features/employee-certificates/api";
 import { companyCertificatesKey } from "@/features/company-certificates/api";
+import { complianceKey } from "@/features/compliance/api";
 import {
   createCertType,
   updateCertType,
@@ -40,12 +45,26 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
   });
   const [error, setError] = useState<string | null>(null);
 
+  const selection = useRowSelection(certTypes.map((ct) => ct.id));
+  const keyOf = (ct: CertType) => ct.id;
+
+  function download() {
+    return downloadReport("certification types", [
+      sheet("Certification types", selection.rowsToExport(certTypes, certTypes, keyOf), [
+        { header: "Name", value: (ct) => ct.name, width: 28 },
+        { header: "Issuing body", value: (ct) => ct.issuingBody, width: 22 },
+        { header: "Validity (months)", value: (ct) => ct.validityMonths, width: 18 },
+      ]),
+    ]);
+  }
+
   async function refresh() {
     // Records show their type's name, and deleting a type removes its records.
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: certTypesKey }),
       queryClient.invalidateQueries({ queryKey: employeeCertificatesKey }),
       queryClient.invalidateQueries({ queryKey: companyCertificatesKey }),
+      queryClient.invalidateQueries({ queryKey: complianceKey }),
     ]);
   }
 
@@ -100,7 +119,10 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
 
   return (
     <div className="space-y-4">
-      <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3 border-b border-border pb-4">
+      <form
+        onSubmit={handleAdd}
+        className="flex flex-wrap items-end gap-3 border-b border-border pb-4"
+      >
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="ct-name">Name</Label>
           <Input
@@ -133,10 +155,18 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
           Add type
         </Button>
       </form>
-      {error && <p className="text-sm text-destructive">{error}</p>}
+      <div className="flex items-center justify-between gap-3">
+        <div>{error && <p className="text-sm text-destructive">{error}</p>}</div>
+        <DownloadButton
+          selectedCount={selection.selectedCount(certTypes, keyOf)}
+          totalCount={certTypes.length}
+          onDownload={download}
+        />
+      </div>
       <Table>
         <TableHeader>
           <TableRow>
+            <SelectAllHead selection={selection} />
             <TableHead>Name</TableHead>
             <TableHead>Issuing body</TableHead>
             <TableHead>Validity</TableHead>
@@ -146,7 +176,7 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
         <TableBody>
           {certTypes.length === 0 && (
             <TableRow>
-              <TableCell colSpan={4} className="py-8 text-center text-muted-foreground">
+              <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
                 No certification types yet.
               </TableCell>
             </TableRow>
@@ -154,6 +184,7 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
           {certTypes.map((ct) =>
             editingId === ct.id ? (
               <TableRow key={ct.id}>
+                <TableCell />
                 <TableCell>
                   <Input
                     value={editForm.name}
@@ -185,6 +216,7 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
               </TableRow>
             ) : (
               <TableRow key={ct.id}>
+                <SelectRowCell selection={selection} rowKey={ct.id} label={ct.name} />
                 <TableCell className="font-medium text-foreground">{ct.name}</TableCell>
                 <TableCell className="text-muted-foreground">{ct.issuingBody ?? "—"}</TableCell>
                 <TableCell className="text-muted-foreground">{ct.validityMonths} months</TableCell>

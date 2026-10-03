@@ -11,7 +11,9 @@ async function main() {
     ]);
   }
 
-  console.log("Seeded sample certification types. Create the first admin with: npm run create-admin");
+  console.log(
+    "Seeded sample certification types. Create the first admin with: npm run create-admin"
+  );
   await pool.end();
 }
 

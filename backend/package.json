@@ -12,8 +12,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
-    "create-admin": "tsx scripts/create-admin.ts",
-    "check-expiry": "tsx scripts/check-expiry.ts"
+    "create-admin": "tsx scripts/create-user.ts admin",
+    "check-expiry": "tsx scripts/check-expiry.ts",
+    "create-it": "tsx scripts/create-user.ts it"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

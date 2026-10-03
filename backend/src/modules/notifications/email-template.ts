@@ -26,13 +26,29 @@ function formatDate(dateStr: string): string {
   });
 }
 
+/** What a reminder is about. Company certificates have no holder. */
+export interface ReminderItem {
+  kind: "certification" | "inspection" | "work_pass";
+  /** Certification type, equipment name, or work pass type ("Work Permit"). */
+  name: string;
+  /** The employee, or null for company certificates and equipment. */
+  holderName: string | null;
+  expiryDate: string;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 interface TierPresentation {
   accent: string;
   bigLabel: string;
   bigSize: number;
   smallLabel: string;
-  expiryRowLabel: string;
-  bodyVerb: string;
   urgencyNote: string;
 }
 
@@ -44,8 +60,6 @@ function presentationFor(tier: NotificationTier): TierPresentation {
         bigLabel: "30",
         bigSize: 48,
         smallLabel: "DAYS UNTIL EXPIRY",
-        expiryRowLabel: "EXPIRES ON",
-        bodyVerb: "expires on",
         urgencyNote: "before then",
       };
     case "14_day":
@@ -54,8 +68,6 @@ function presentationFor(tier: NotificationTier): TierPresentation {
         bigLabel: "14",
         bigSize: 48,
         smallLabel: "DAYS UNTIL EXPIRY",
-        expiryRowLabel: "EXPIRES ON",
-        bodyVerb: "expires on",
         urgencyNote: "before then",
       };
     case "7_day":
@@ -64,8 +76,6 @@ function presentationFor(tier: NotificationTier): TierPresentation {
         bigLabel: "7",
         bigSize: 48,
         smallLabel: "DAYS UNTIL EXPIRY — URGENT",
-        expiryRowLabel: "EXPIRES ON",
-        bodyVerb: "expires on",
         urgencyNote: "before then",
       };
     case "expired":
@@ -74,61 +84,74 @@ function presentationFor(tier: NotificationTier): TierPresentation {
         bigLabel: "EXPIRED",
         bigSize: 32,
         smallLabel: "IMMEDIATE ACTION REQUIRED",
-        expiryRowLabel: "EXPIRED ON",
-        bodyVerb: "expired on",
         urgencyNote: "as soon as possible",
       };
   }
 }
 
-// holderName is the employee's name, or null for a company-wide certificate
-// (a business license, insurance policy, etc. that belongs to no one person).
-function subjectPrefix(holderName: string | null): string {
-  return holderName ? `${holderName}'s` : "The company's";
-}
-
-export function subjectFor(
-  tier: NotificationTier,
-  certName: string,
-  holderName: string | null
-): string {
-  const who = subjectPrefix(holderName);
-  switch (tier) {
-    case "expired":
-      return `Action required: ${who} ${certName} certification has expired`;
-    case "7_day":
-      return `Urgent: ${who} ${certName} expires in 7 days`;
-    default:
-      return `${who} ${certName} expires in ${tier.replace("_day", "")} days`;
+/** "Alice Tan's OSHA 30 certification", "The Tower crane inspection", ... */
+function phrase(item: ReminderItem): string {
+  switch (item.kind) {
+    case "certification":
+      return `${item.holderName ? `${item.holderName}'s` : "The company's"} ${item.name} certification`;
+    case "inspection":
+      return `The ${item.name} inspection`;
+    case "work_pass":
+      return `${item.holderName}'s ${item.name}`;
   }
 }
 
-export function textFor(
-  tier: NotificationTier,
-  certName: string,
-  expiryDate: string,
-  holderName: string | null
-): string {
+// Inspections fall due (and become overdue); certificates and passes expire.
+function verbs(item: ReminderItem, tier: NotificationTier) {
+  const isInspection = item.kind === "inspection";
+  if (tier === "expired") {
+    return isInspection
+      ? { status: "is overdue", body: "was due on", rowLabel: "WAS DUE ON", bigLabel: "OVERDUE" }
+      : { status: "has expired", body: "expired on", rowLabel: "EXPIRED ON", bigLabel: "EXPIRED" };
+  }
+  return isInspection
+    ? { status: "is due", body: "is due on", rowLabel: "DUE ON", bigLabel: null }
+    : { status: "expires", body: "expires on", rowLabel: "EXPIRES ON", bigLabel: null };
+}
+
+const ITEM_ROW_LABEL: Record<ReminderItem["kind"], string> = {
+  certification: "CERTIFICATION",
+  inspection: "EQUIPMENT / MACHINE",
+  work_pass: "WORK PASS",
+};
+
+export function subjectFor(tier: NotificationTier, item: ReminderItem): string {
+  const what = phrase(item);
+  const v = verbs(item, tier);
+  switch (tier) {
+    case "expired":
+      return `Action required: ${what} ${v.status}`;
+    case "7_day":
+      return `Urgent: ${what} ${v.status} in 7 days`;
+    default:
+      return `${what} ${v.status} in ${tier.replace("_day", "")} days`;
+  }
+}
+
+export function textFor(tier: NotificationTier, item: ReminderItem): string {
   const p = presentationFor(tier);
-  const who = subjectPrefix(holderName);
-  return `${who} ${certName} certification ${p.bodyVerb} ${formatDate(
-    expiryDate
+  const v = verbs(item, tier);
+  return `${phrase(item)} ${v.body} ${formatDate(
+    item.expiryDate
   )}. Please follow up on renewal ${p.urgencyNote}.\n\nView in OTCBC Certification Tracker: ${APP_URL}`;
 }
 
-export function htmlFor(
-  tier: NotificationTier,
-  certName: string,
-  expiryDate: string,
-  holderName: string | null
-): string {
+export function htmlFor(tier: NotificationTier, item: ReminderItem): string {
   const p = presentationFor(tier);
-  const dateFormatted = formatDate(expiryDate);
-  const who = subjectPrefix(holderName);
-  const holderRow = holderName
+  const v = verbs(item, tier);
+  const bigLabel = v.bigLabel ?? p.bigLabel;
+  const dateFormatted = formatDate(item.expiryDate);
+  const what = escapeHtml(phrase(item));
+  const name = escapeHtml(item.name);
+  const holderRow = item.holderName
     ? `<tr>
          <td style="padding:14px 16px; border-bottom:1px solid ${LINE}; width:38%; font-family:${FONT}; font-size:11px; font-weight:700; letter-spacing:0.08em; color:${STEEL};">EMPLOYEE</td>
-         <td style="padding:14px 16px; border-bottom:1px solid ${LINE}; font-family:${FONT}; font-size:14px; font-weight:600; color:${INK};">${holderName}</td>
+         <td style="padding:14px 16px; border-bottom:1px solid ${LINE}; font-family:${FONT}; font-size:14px; font-weight:600; color:${INK};">${escapeHtml(item.holderName)}</td>
        </tr>`
     : "";
 
@@ -155,7 +178,7 @@ export function htmlFor(
               <table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:22px;">
                 <tr>
                   <td style="font-family:${FONT}; font-size:${p.bigSize}px; font-weight:800; line-height:1; color:#FFFFFF;">
-                    ${p.bigLabel}
+                    ${bigLabel}
                   </td>
                 </tr>
                 <tr>
@@ -170,17 +193,17 @@ export function htmlFor(
           <tr>
             <td style="padding:32px;">
               <p style="font-family:${FONT}; font-size:16px; line-height:1.6; color:${INK}; margin:0 0 24px;">
-                <strong>${who}</strong> ${certName} certification ${p.bodyVerb} <strong>${dateFormatted}</strong>. Please follow up on renewal ${p.urgencyNote}.
+                <strong>${what}</strong> ${v.body} <strong>${dateFormatted}</strong>. Please follow up on renewal ${p.urgencyNote}.
               </p>
 
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${LINE}; border-radius:4px;">
                 ${holderRow}
                 <tr>
-                  <td style="padding:14px 16px; border-bottom:1px solid ${LINE}; font-family:${FONT}; font-size:11px; font-weight:700; letter-spacing:0.08em; color:${STEEL};">CERTIFICATION</td>
-                  <td style="padding:14px 16px; border-bottom:1px solid ${LINE}; font-family:${FONT}; font-size:14px; font-weight:600; color:${INK};">${certName}</td>
+                  <td style="padding:14px 16px; border-bottom:1px solid ${LINE}; font-family:${FONT}; font-size:11px; font-weight:700; letter-spacing:0.08em; color:${STEEL};">${ITEM_ROW_LABEL[item.kind]}</td>
+                  <td style="padding:14px 16px; border-bottom:1px solid ${LINE}; font-family:${FONT}; font-size:14px; font-weight:600; color:${INK};">${name}</td>
                 </tr>
                 <tr>
-                  <td style="padding:14px 16px; font-family:${FONT}; font-size:11px; font-weight:700; letter-spacing:0.08em; color:${STEEL};">${p.expiryRowLabel}</td>
+                  <td style="padding:14px 16px; font-family:${FONT}; font-size:11px; font-weight:700; letter-spacing:0.08em; color:${STEEL};">${v.rowLabel}</td>
                   <td style="padding:14px 16px; font-family:${FONT}; font-size:14px; font-weight:700; color:${p.accent};">${dateFormatted}</td>
                 </tr>
               </table>

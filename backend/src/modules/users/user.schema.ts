@@ -1,22 +1,20 @@
 import { z } from "zod";
 
-export const roleSchema = z.enum(["admin", "hr"]);
+export const roleSchema = z.enum(["admin", "hr", "it"]);
+
+const password = z.string().min(8, "Password must be at least 8 characters");
 
 export const createUserSchema = z.object({
   name: z.string().trim().min(1).max(255),
   email: z.email().max(255),
   role: roleSchema,
-  password: z.string().min(8),
+  password,
 });
 
-// Every field optional; an omitted/blank password leaves the current one unchanged.
-export const updateUserSchema = createUserSchema.partial().extend({
-  password: z
-    .string()
-    .optional()
-    .transform((v) => (v ? v : undefined))
-    .pipe(z.string().min(8).optional()),
-});
+// Password changes go through the dedicated reset endpoint.
+export const updateUserSchema = createUserSchema.omit({ password: true }).partial();
+
+export const resetPasswordSchema = z.object({ password });
 
 export type CreateUserInput = z.infer<typeof createUserSchema>;
 export type UpdateUserInput = z.infer<typeof updateUserSchema>;

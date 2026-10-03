@@ -2,13 +2,21 @@ import jwt from "jsonwebtoken";
 import type { CookieOptions } from "express";
 import { env } from "../config/env";
 
-export type Role = "admin" | "hr";
+export type Role = "admin" | "hr" | "it";
+
+/** Roles that use the main app; `it` uses the separate IT portal. */
+export const STAFF_ROLES: Role[] = ["admin", "hr"];
 
 /** What the session JWT carries. Unchanged from the Next.js version so existing sessions stay valid. */
 export interface SessionUser {
   id: number;
   email: string;
   role: Role;
+}
+
+/** Who performed an action — recorded in the audit log. */
+export interface Actor extends SessionUser {
+  ip?: string;
 }
 
 export const SESSION_COOKIE = "token";

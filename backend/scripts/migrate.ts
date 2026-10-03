@@ -4,7 +4,9 @@ import { db, pool } from "../src/db";
 
 async function main() {
   console.log("Running migrations...");
-  await migrate(db, { migrationsFolder: path.resolve(import.meta.dirname, "../src/db/migrations") });
+  await migrate(db, {
+    migrationsFolder: path.resolve(import.meta.dirname, "../src/db/migrations"),
+  });
   console.log("Migrations complete.");
   await pool.end();
 }

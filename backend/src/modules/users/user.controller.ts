@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { idParamsSchema } from "../../lib/validation";
-import { createUserSchema, updateUserSchema } from "./user.schema";
+import { actorFrom } from "../../middleware/auth.middleware";
+import { createUserSchema, resetPasswordSchema, updateUserSchema } from "./user.schema";
 import * as userService from "./user.service";
 
 export async function list(_req: Request, res: Response) {
@@ -9,17 +10,34 @@ export async function list(_req: Request, res: Response) {
 
 export async function create(req: Request, res: Response) {
   const input = createUserSchema.parse(req.body);
-  res.status(201).json(await userService.create(input));
+  res.status(201).json(await userService.create(actorFrom(req), input));
 }
 
 export async function update(req: Request, res: Response) {
   const { id } = idParamsSchema.parse(req.params);
   const input = updateUserSchema.parse(req.body);
-  res.json(await userService.update(id, input));
+  res.json(await userService.update(actorFrom(req), id, input));
+}
+
+export async function activate(req: Request, res: Response) {
+  const { id } = idParamsSchema.parse(req.params);
+  res.json(await userService.setActive(actorFrom(req), id, true));
+}
+
+export async function deactivate(req: Request, res: Response) {
+  const { id } = idParamsSchema.parse(req.params);
+  res.json(await userService.setActive(actorFrom(req), id, false));
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  const { id } = idParamsSchema.parse(req.params);
+  const { password } = resetPasswordSchema.parse(req.body);
+  await userService.resetPassword(actorFrom(req), id, password);
+  res.status(204).end();
 }
 
 export async function remove(req: Request, res: Response) {
   const { id } = idParamsSchema.parse(req.params);
-  await userService.remove(id);
+  await userService.remove(actorFrom(req), id);
   res.status(204).end();
 }

@@ -1,5 +1,8 @@
 import { relations } from "drizzle-orm";
 import { employees } from "./employees";
+import { projects } from "./projects";
+import { equipment } from "./equipment";
+import { procurementItems } from "./procurement";
 import { certifications } from "./certifications";
 import { employeeCertifications } from "./employee-certifications";
 import { companyCertificates } from "./company-certificates";
@@ -8,8 +11,23 @@ import { notificationLog, companyNotificationLog } from "./notification-logs";
 // Kept in one file (rather than next to each table) so the table files never
 // import each other in a cycle. Used for `db.query.*.findMany({ with: ... })`.
 
-export const employeesRelations = relations(employees, ({ many }) => ({
+export const employeesRelations = relations(employees, ({ one, many }) => ({
   certifications: many(employeeCertifications),
+  project: one(projects, { fields: [employees.projectId], references: [projects.id] }),
+}));
+
+export const projectsRelations = relations(projects, ({ many }) => ({
+  employees: many(employees),
+  equipment: many(equipment),
+  procurementItems: many(procurementItems),
+}));
+
+export const procurementItemsRelations = relations(procurementItems, ({ one }) => ({
+  project: one(projects, { fields: [procurementItems.projectId], references: [projects.id] }),
+}));
+
+export const equipmentRelations = relations(equipment, ({ one }) => ({
+  project: one(projects, { fields: [equipment.projectId], references: [projects.id] }),
 }));
 
 export const certificationsRelations = relations(certifications, ({ many }) => ({
@@ -29,7 +47,7 @@ export const employeeCertificationsRelations = relations(
       references: [certifications.id],
     }),
     notifications: many(notificationLog),
-  }),
+  })
 );
 
 export const notificationLogRelations = relations(notificationLog, ({ one }) => ({

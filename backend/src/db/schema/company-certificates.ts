@@ -19,5 +19,5 @@ export const companyCertificates = pgTable(
     status: certStatusEnum("status").notNull().default("valid"),
     createdAt: timestamp("created_at").notNull().defaultNow(),
   },
-  (t) => [index("company_certificates_certification_id_idx").on(t.certificationId)],
+  (t) => [index("company_certificates_certification_id_idx").on(t.certificationId)]
 );

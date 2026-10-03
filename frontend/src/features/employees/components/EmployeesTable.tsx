@@ -19,13 +19,22 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { DownloadButton } from "@/components/shared/DownloadButton";
+import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells";
+import { statusLabel } from "@/components/shared/StatusBadge";
+import { downloadReport, sheet } from "@/lib/report";
+import { useRowSelection } from "@/lib/useRowSelection";
 import { errorMessage } from "@/lib/api";
 import { employeeCertificatesKey } from "@/features/employee-certificates/api";
+import { complianceKey } from "@/features/compliance/api";
+import { projectsKey, type Project } from "@/features/projects/api";
+import { ProjectSelect } from "@/features/projects/components/ProjectSelect";
 import {
   createEmployee,
   updateEmployee,
   deleteEmployee,
   employeesKey,
+  WORK_PASS_LABELS,
   type Employee,
   type EmployeeType,
 } from "../api";
@@ -35,9 +44,21 @@ const typeLabels: Record<EmployeeType, string> = {
   worker: "Worker",
 };
 
-const emptyForm = { name: "", department: "", email: "", employeeType: "worker" as EmployeeType };
+const emptyForm = {
+  name: "",
+  department: "",
+  email: "",
+  employeeType: "worker" as EmployeeType,
+  projectId: "",
+};
 
-export function EmployeesTable({ employees }: { employees: Employee[] }) {
+export function EmployeesTable({
+  employees,
+  projects,
+}: {
+  employees: Employee[];
+  projects: Project[];
+}) {
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
@@ -52,11 +73,44 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
     return employees.filter((emp) => emp.name.toLowerCase().includes(q));
   }, [employees, search]);
 
+  const selection = useRowSelection(filtered.map((e) => e.id));
+  const keyOf = (e: Employee) => e.id;
+
+  function download() {
+    const rows = selection.rowsToExport(employees, filtered, keyOf);
+    return downloadReport("employees", [
+      sheet("Employees", rows, [
+        { header: "Name", value: (e) => e.name, width: 24 },
+        { header: "Type", value: (e) => typeLabels[e.employeeType] },
+        { header: "Department", value: (e) => e.department },
+        { header: "Email", value: (e) => e.email, width: 26 },
+        {
+          header: "Site",
+          value: (e) => (e.project ? `${e.project.code} — ${e.project.name}` : null),
+          width: 28,
+        },
+        {
+          header: "Work pass",
+          value: (e) => (e.workPassType ? WORK_PASS_LABELS[e.workPassType] : "None"),
+        },
+        { header: "Pass no.", value: (e) => e.workPassNumber },
+        { header: "Pass expiry", value: (e) => e.workPassExpiry },
+        {
+          header: "Pass status",
+          value: (e) => (e.workPassStatus ? statusLabel(e.workPassStatus) : null),
+        },
+      ]),
+    ]);
+  }
+
   async function refresh() {
-    // Deleting an employee also removes their certificate records.
+    // Deleting an employee also removes their certificate records, and site
+    // headcounts/compliance depend on who is deployed where.
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: employeesKey }),
       queryClient.invalidateQueries({ queryKey: employeeCertificatesKey }),
+      queryClient.invalidateQueries({ queryKey: projectsKey }),
+      queryClient.invalidateQueries({ queryKey: complianceKey }),
     ]);
   }
 
@@ -81,6 +135,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
       department: emp.department ?? "",
       email: emp.email ?? "",
       employeeType: emp.employeeType,
+      projectId: emp.projectId ? String(emp.projectId) : "",
     });
   }
 
@@ -118,15 +173,25 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
           <CardTitle>Employees</CardTitle>
           <CardDescription>{employees.length} tracked.</CardDescription>
         </div>
-        <Input
-          placeholder="Search by name…"
-          className="w-[220px]"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
+        <div className="flex items-center gap-3">
+          <Input
+            placeholder="Search by name…"
+            className="w-[220px]"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <DownloadButton
+            selectedCount={selection.selectedCount(employees, keyOf)}
+            totalCount={filtered.length}
+            onDownload={download}
+          />
+        </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <form onSubmit={handleAdd} className="flex flex-wrap items-end gap-3 border-b border-border pb-4">
+        <form
+          onSubmit={handleAdd}
+          className="flex flex-wrap items-end gap-3 border-b border-border pb-4"
+        >
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="emp-name">Name</Label>
             <Input
@@ -168,6 +233,15 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
               onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
           </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="emp-site">Site</Label>
+            <ProjectSelect
+              id="emp-site"
+              projects={projects}
+              value={form.projectId}
+              onChange={(projectId) => setForm({ ...form, projectId })}
+            />
+          </div>
           <Button type="submit" disabled={isPending}>
             Add employee
           </Button>
@@ -176,17 +250,19 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
         <Table>
           <TableHeader>
             <TableRow>
+              <SelectAllHead selection={selection} />
               <TableHead>Name</TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Department</TableHead>
               <TableHead>Email</TableHead>
+              <TableHead>Site</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 && (
               <TableRow>
-                <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
                   {employees.length === 0 ? "No employees yet." : "No employees match your search."}
                 </TableCell>
               </TableRow>
@@ -194,6 +270,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
             {filtered.map((emp) =>
               editingId === emp.id ? (
                 <TableRow key={emp.id}>
+                  <TableCell />
                   <TableCell>
                     <Input
                       value={editForm.name}
@@ -229,6 +306,14 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
                       onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
                     />
                   </TableCell>
+                  <TableCell>
+                    <ProjectSelect
+                      projects={projects}
+                      value={editForm.projectId}
+                      onChange={(projectId) => setEditForm({ ...editForm, projectId })}
+                      className="w-[160px]"
+                    />
+                  </TableCell>
                   <TableCell className="space-x-2 text-right">
                     <Button size="sm" disabled={isPending} onClick={() => handleSaveEdit(emp.id)}>
                       Save
@@ -240,12 +325,16 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
                 </TableRow>
               ) : (
                 <TableRow key={emp.id}>
+                  <SelectRowCell selection={selection} rowKey={emp.id} label={emp.name} />
                   <TableCell className="text-foreground">{emp.name}</TableCell>
                   <TableCell className="text-muted-foreground">
                     {typeLabels[emp.employeeType]}
                   </TableCell>
                   <TableCell className="text-muted-foreground">{emp.department ?? "—"}</TableCell>
                   <TableCell className="text-muted-foreground">{emp.email ?? "—"}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {emp.project ? emp.project.code : "—"}
+                  </TableCell>
                   <TableCell className="space-x-2 text-right">
                     <Button size="sm" variant="ghost" onClick={() => startEdit(emp)}>
                       Edit

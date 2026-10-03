@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/api";
 import { useAuthActions } from "../api";
 
-export function LoginForm() {
+export function LoginForm({ portal }: { portal: "staff" | "it" }) {
   const navigate = useNavigate();
   const { login } = useAuthActions();
   const [pending, setPending] = useState(false);
@@ -19,8 +19,8 @@ export function LoginForm() {
     setPending(true);
     setError(null);
     try {
-      await login(String(form.get("email")), String(form.get("password")));
-      navigate("/", { replace: true });
+      await login(String(form.get("email")), String(form.get("password")), portal);
+      navigate(portal === "it" ? "/it" : "/", { replace: true });
     } catch (err) {
       setError(errorMessage(err));
       setPending(false);
@@ -31,9 +31,13 @@ export function LoginForm() {
     <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-6">
       <div className="flex flex-col gap-1.5">
         <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
-          Sign in
+          {portal === "it" ? "IT sign-in" : "Sign in"}
         </h1>
-        <p className="text-sm text-muted-foreground">Use your company email and password.</p>
+        <p className="text-sm text-muted-foreground">
+          {portal === "it"
+            ? "For IT administrators managing user accounts."
+            : "Use your company email and password."}
+        </p>
       </div>
 
       <div className="space-y-4">

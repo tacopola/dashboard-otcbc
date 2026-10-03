@@ -1,21 +1,45 @@
-import { Navigate } from "react-router";
+import { Link, Navigate } from "react-router";
 import { useCurrentUser } from "./api";
 import { LoginForm } from "./components/LoginForm";
 
-export function LoginPage() {
+const COPY = {
+  staff: {
+    panelClass: "bg-primary text-primary-foreground",
+    mutedClass: "text-primary-foreground/75",
+    footClass: "text-primary-foreground/60",
+    heading: "OTCBC transforms the Ordinary to Extra-Ordinary",
+    body: "OTCBC is a recognized and respected engineering and construction company within the building community and our clients. We are committed to safety, quality and excellence. We combine the strengths of our resources, capabilities, experiences and know-how to build all sizes and project complexities.",
+    footer: "Internal use only · Contact IT for access issues",
+    switchLink: { to: "/it/login", label: "IT administration sign-in →" },
+  },
+  it: {
+    panelClass: "bg-foreground text-background",
+    mutedClass: "text-background/70",
+    footClass: "text-background/50",
+    heading: "IT Administration",
+    body: "Provision staff accounts, manage access, and review sign-in and change activity for the OTCBC Certification Tracker.",
+    footer: "Authorised IT personnel only · All activity is logged",
+    switchLink: { to: "/login", label: "← Staff sign-in" },
+  },
+} as const;
+
+/** Sign-in page for the main app (admin/HR) or the IT portal. */
+export function LoginPage({ portal = "staff" }: { portal?: "staff" | "it" }) {
   const { data: user, isPending } = useCurrentUser();
   if (isPending) return null;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={user.role === "it" ? "/it" : "/"} replace />;
+  const copy = COPY[portal];
 
   return (
     <div className="grid min-h-screen grid-cols-1 lg:grid-cols-5">
       {/* Brand panel */}
-      <div className="relative hidden flex-col justify-between overflow-hidden bg-primary px-12 py-12 text-primary-foreground lg:col-span-2 lg:flex">
+      <div
+        className={`relative hidden flex-col justify-between overflow-hidden px-12 py-12 lg:col-span-2 lg:flex ${copy.panelClass}`}
+      >
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.08]"
           style={{
-            backgroundImage:
-              "radial-gradient(circle at 1px 1px, white 1px, transparent 0)",
+            backgroundImage: "radial-gradient(circle at 1px 1px, white 1px, transparent 0)",
             backgroundSize: "28px 28px",
           }}
         />
@@ -30,21 +54,16 @@ export function LoginPage() {
         </div>
 
         <div className="relative max-w-sm">
-          <p className="font-display text-3xl font-bold leading-tight">
-            OTCBC transforms the Ordinary to Extra-Ordinary
-          </p>
-          <p className="mt-4 text-sm leading-relaxed text-primary-foreground/75">
-            OTCBC is a recognized and respected engineering and construction
-            company within the building community and our clients. We are
-            committed to safety, quality and excellence. We combine the
-            strengths of our resources, capabilities, experiences and
-            know-how to build all sizes and project complexities.
-          </p>
+          {portal === "it" && (
+            <p className="mb-3 text-xs font-bold uppercase tracking-widest text-primary">
+              IT portal
+            </p>
+          )}
+          <p className="font-display text-3xl font-bold leading-tight">{copy.heading}</p>
+          <p className={`mt-4 text-sm leading-relaxed ${copy.mutedClass}`}>{copy.body}</p>
         </div>
 
-        <p className="relative text-xs text-primary-foreground/60">
-          Internal use only · Contact HR for access issues
-        </p>
+        <p className={`relative text-xs ${copy.footClass}`}>{copy.footer}</p>
       </div>
 
       {/* Form panel */}
@@ -59,7 +78,13 @@ export function LoginPage() {
               className="h-9 w-auto"
             />
           </div>
-          <LoginForm />
+          <LoginForm portal={portal} />
+          <Link
+            to={copy.switchLink.to}
+            className="block text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            {copy.switchLink.label}
+          </Link>
         </div>
       </div>
     </div>

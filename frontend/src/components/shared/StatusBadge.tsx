@@ -14,6 +14,10 @@ const labels: Record<string, string> = {
   expired: "Expired",
 };
 
+export function statusLabel(status: string): string {
+  return labels[status] ?? status;
+}
+
 export function StatusBadge({ status }: { status: string }) {
   const variant = variantByStatus[status as keyof typeof variantByStatus] ?? "secondary";
   return <Badge variant={variant}>{labels[status] ?? status}</Badge>;

@@ -25,5 +25,5 @@ export const employeeCertifications = pgTable(
   (t) => [
     index("employee_certifications_employee_id_idx").on(t.employeeId),
     index("employee_certifications_certification_id_idx").on(t.certificationId),
-  ],
+  ]
 );

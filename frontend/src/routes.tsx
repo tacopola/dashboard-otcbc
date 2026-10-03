@@ -1,53 +1,151 @@
 import { Navigate, Route, Routes } from "react-router";
 import { AppLayout } from "@/layouts/AppLayout";
-import { RequireRole } from "@/features/auth/components/RequireRole";
+import { DepartmentLayout } from "@/layouts/DepartmentLayout";
+import { ItLayout } from "@/layouts/ItLayout";
+import { RequireDepartment } from "@/features/auth/components/RequireDepartment";
 import { LoginPage } from "@/features/auth/LoginPage";
+import { OverviewPage } from "@/features/compliance/OverviewPage";
+import { RenewalsPage } from "@/features/compliance/RenewalsPage";
+import { AllCertificatesPage } from "@/features/compliance/AllCertificatesPage";
+import { ReminderLogPage } from "@/features/reminders/ReminderLogPage";
+import { EmployeesPage } from "@/features/employees/EmployeesPage";
+import { WorkPassesPage } from "@/features/employees/WorkPassesPage";
 import { EmployeeCertsPage } from "@/features/employee-certificates/EmployeeCertsPage";
 import { CompanyCertsPage } from "@/features/company-certificates/CompanyCertsPage";
 import { CertTypesPage } from "@/features/certification-types/CertTypesPage";
-import { EmployeesPage } from "@/features/employees/EmployeesPage";
+import { ProjectsPage } from "@/features/projects/ProjectsPage";
+import { EquipmentPage } from "@/features/equipment/EquipmentPage";
+import { ProcurementPage } from "@/features/procurement/ProcurementPage";
+import { CATEGORIES, type ProcurementCategory } from "@/features/procurement/api";
+import { ItOverviewPage } from "@/features/it/ItOverviewPage";
 import { UsersPage } from "@/features/users/UsersPage";
+import { AuditLogPage } from "@/features/audit/AuditLogPage";
+
+const HR_TABS = [
+  { to: "/hr/employees", label: "Employees" },
+  { to: "/hr/work-passes", label: "Work passes" },
+  { to: "/hr/office-staff-certificates", label: "Office staff certificates" },
+  { to: "/hr/worker-certificates", label: "Worker certificates" },
+];
+
+const ADMINISTRATIVE_TABS = [
+  { to: "/administrative/all-certificates", label: "All certificates" },
+  { to: "/administrative/company-certificates", label: "Company certificates" },
+  { to: "/administrative/certification-types", label: "Certification types" },
+  { to: "/administrative/projects", label: "Projects & sites" },
+  { to: "/administrative/equipment", label: "Equipment / Machine" },
+];
+
+const PROCUREMENT_CATEGORIES = Object.keys(CATEGORIES) as ProcurementCategory[];
+
+const PROCUREMENT_TABS = PROCUREMENT_CATEGORIES.map((c) => ({
+  to: `/procurement/${c}`,
+  label: CATEGORIES[c].label,
+}));
+
+// Pre-department URLs, kept so old bookmarks still land somewhere sensible.
+const LEGACY_REDIRECTS: Record<string, string> = {
+  "/employees": "/hr/employees",
+  "/office-staff-certificates": "/hr/office-staff-certificates",
+  "/worker-certificates": "/hr/worker-certificates",
+  "/company-certificates": "/administrative/company-certificates",
+  "/certification-types": "/administrative/certification-types",
+  "/users": "/it/users",
+  "/administrative/machines": "/administrative/equipment",
+};
 
 export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/it/login" element={<LoginPage portal="it" />} />
+
       <Route element={<AppLayout />}>
-        <Route index element={<Navigate to="/office-staff-certificates" replace />} />
+        <Route index element={<OverviewPage />} />
+        <Route path="/renewals" element={<RenewalsPage />} />
+        <Route path="/reminders" element={<ReminderLogPage />} />
+
         <Route
-          path="/office-staff-certificates"
+          path="/hr"
           element={
-            <EmployeeCertsPage
-              key="office_staff"
-              employeeType="office_staff"
-              title="Office staff certificates"
-              description="Certification status for office staff."
-            />
+            <RequireDepartment department="hr">
+              <DepartmentLayout
+                title="HR"
+                description="Employees, work passes and employee certifications."
+                tabs={HR_TABS}
+              />
+            </RequireDepartment>
           }
-        />
+        >
+          <Route index element={<Navigate to="employees" replace />} />
+          <Route path="employees" element={<EmployeesPage />} />
+          <Route path="work-passes" element={<WorkPassesPage />} />
+          <Route
+            path="office-staff-certificates"
+            element={
+              <EmployeeCertsPage
+                key="office_staff"
+                employeeType="office_staff"
+                title="Office staff certificates"
+              />
+            }
+          />
+          <Route
+            path="worker-certificates"
+            element={
+              <EmployeeCertsPage key="worker" employeeType="worker" title="Worker certificates" />
+            }
+          />
+        </Route>
+
         <Route
-          path="/worker-certificates"
+          path="/administrative"
           element={
-            <EmployeeCertsPage
-              key="worker"
-              employeeType="worker"
-              title="Worker certificates"
-              description="Certification status for workers."
-            />
+            <RequireDepartment department="administrative">
+              <DepartmentLayout
+                title="Administrative"
+                description="Company-wide certificates, the certification catalog, projects and equipment / machines."
+                tabs={ADMINISTRATIVE_TABS}
+              />
+            </RequireDepartment>
           }
-        />
-        <Route path="/company-certificates" element={<CompanyCertsPage />} />
-        <Route path="/certification-types" element={<CertTypesPage />} />
-        <Route path="/employees" element={<EmployeesPage />} />
+        >
+          <Route index element={<Navigate to="all-certificates" replace />} />
+          <Route path="all-certificates" element={<AllCertificatesPage />} />
+          <Route path="company-certificates" element={<CompanyCertsPage />} />
+          <Route path="certification-types" element={<CertTypesPage />} />
+          <Route path="projects" element={<ProjectsPage />} />
+          <Route path="equipment" element={<EquipmentPage />} />
+        </Route>
+
         <Route
-          path="/users"
+          path="/procurement"
           element={
-            <RequireRole roles={["admin"]}>
-              <UsersPage />
-            </RequireRole>
+            <RequireDepartment department="procurement">
+              <DepartmentLayout
+                title="Procurement"
+                description="Material and service purchases by trade, from request to delivery."
+                tabs={PROCUREMENT_TABS}
+              />
+            </RequireDepartment>
           }
-        />
+        >
+          <Route index element={<Navigate to="architectural" replace />} />
+          {PROCUREMENT_CATEGORIES.map((c) => (
+            <Route key={c} path={c} element={<ProcurementPage category={c} />} />
+          ))}
+        </Route>
       </Route>
+
+      <Route path="/it" element={<ItLayout />}>
+        <Route index element={<ItOverviewPage />} />
+        <Route path="users" element={<UsersPage />} />
+        <Route path="audit-log" element={<AuditLogPage />} />
+      </Route>
+
+      {Object.entries(LEGACY_REDIRECTS).map(([from, to]) => (
+        <Route key={from} path={from} element={<Navigate to={to} replace />} />
+      ))}
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

@@ -1,6 +1,8 @@
 import { computeExpiryDate, computeStatus } from "../../lib/cert-expiry";
 import { BadRequestError, NotFoundError } from "../../lib/errors";
+import type { Actor } from "../../lib/session";
 import { readUploadedFile, saveUploadedFile, type UploadedFile } from "../../lib/uploads";
+import * as auditService from "../audit/audit.service";
 import * as certificationTypeService from "../certification-types/certification-type.service";
 import * as employeeRepository from "../employees/employee.repository";
 import type { EmployeeType } from "../employees/employee.schema";
@@ -14,10 +16,13 @@ export async function list(filter: { employeeType?: EmployeeType }) {
   return records.map((r) => ({ ...r, status: computeStatus(r.expiryDate) }));
 }
 
-export async function create(input: CreateEmployeeCertificateInput, file?: UploadedFile) {
-  if (!(await employeeRepository.findById(input.employeeId))) {
-    throw new BadRequestError("Invalid employeeId");
-  }
+export async function create(
+  actor: Actor,
+  input: CreateEmployeeCertificateInput,
+  file?: UploadedFile
+) {
+  const employee = await employeeRepository.findById(input.employeeId);
+  if (!employee) throw new BadRequestError("Invalid employeeId");
   const validityMonths = await certificationTypeService.resolveValidityMonths(
     input.certificationId,
     input.customValidityMonths
@@ -25,18 +30,32 @@ export async function create(input: CreateEmployeeCertificateInput, file?: Uploa
   const expiryDate = computeExpiryDate(input.issueDate, validityMonths);
   const fileUrl = await saveUploadedFile(file);
 
-  return employeeCertificateRepository.create({
+  const record = await employeeCertificateRepository.create({
     ...input,
     expiryDate,
     fileUrl,
     status: computeStatus(expiryDate),
   });
+  await auditService.record(actor, {
+    action: "employee_certificate.create",
+    entityType: "employee_certificate",
+    entityId: record.id,
+    summary: `Added certificate for ${employee.name} (expires ${expiryDate})`,
+  });
+  return record;
 }
 
-export async function remove(id: number) {
-  if (!(await employeeCertificateRepository.remove(id))) {
+export async function remove(actor: Actor, id: number) {
+  const existing = await employeeCertificateRepository.findById(id);
+  if (!existing || !(await employeeCertificateRepository.remove(id))) {
     throw new NotFoundError("Certification record not found");
   }
+  await auditService.record(actor, {
+    action: "employee_certificate.delete",
+    entityType: "employee_certificate",
+    entityId: id,
+    summary: `Deleted certificate record #${id} (employee #${existing.employeeId})`,
+  });
 }
 
 export async function getFile(id: number) {

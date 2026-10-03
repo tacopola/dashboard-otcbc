@@ -1,17 +1,19 @@
+name: dashboard
+
 services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-certtracker}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-certtracker}
-      POSTGRES_DB: ${POSTGRES_DB:-certtracker}
+      POSTGRES_USER: ${POSTGRES_USER:-dashboard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dashboard}
+      POSTGRES_DB: ${POSTGRES_DB:-dashboard}
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
       - "127.0.0.1:5432:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-certtracker}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-dashboard}"]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -23,7 +25,7 @@ services:
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-certtracker}:${POSTGRES_PASSWORD:-certtracker}@postgres:5432/${POSTGRES_DB:-certtracker}
+      DATABASE_URL: postgres://${POSTGRES_USER:-dashboard}:${POSTGRES_PASSWORD:-dashboard}@postgres:5432/${POSTGRES_DB:-dashboard}
       UPLOADS_DIR: /app/uploads
     depends_on:
       postgres:

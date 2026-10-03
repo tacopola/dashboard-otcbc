@@ -1,6 +1,8 @@
 import { computeExpiryDate, computeStatus } from "../../lib/cert-expiry";
 import { NotFoundError } from "../../lib/errors";
+import type { Actor } from "../../lib/session";
 import { readUploadedFile, saveUploadedFile, type UploadedFile } from "../../lib/uploads";
+import * as auditService from "../audit/audit.service";
 import * as certificationTypeService from "../certification-types/certification-type.service";
 import * as companyCertificateRepository from "./company-certificate.repository";
 import type { CreateCompanyCertificateInput } from "./company-certificate.schema";
@@ -11,7 +13,11 @@ export async function list() {
   return records.map((r) => ({ ...r, status: computeStatus(r.expiryDate) }));
 }
 
-export async function create(input: CreateCompanyCertificateInput, file?: UploadedFile) {
+export async function create(
+  actor: Actor,
+  input: CreateCompanyCertificateInput,
+  file?: UploadedFile
+) {
   const validityMonths = await certificationTypeService.resolveValidityMonths(
     input.certificationId,
     input.customValidityMonths
@@ -19,18 +25,31 @@ export async function create(input: CreateCompanyCertificateInput, file?: Upload
   const expiryDate = computeExpiryDate(input.issueDate, validityMonths);
   const fileUrl = await saveUploadedFile(file);
 
-  return companyCertificateRepository.create({
+  const record = await companyCertificateRepository.create({
     ...input,
     expiryDate,
     fileUrl,
     status: computeStatus(expiryDate),
   });
+  await auditService.record(actor, {
+    action: "company_certificate.create",
+    entityType: "company_certificate",
+    entityId: record.id,
+    summary: `Added company certificate #${record.id} (expires ${expiryDate})`,
+  });
+  return record;
 }
 
-export async function remove(id: number) {
+export async function remove(actor: Actor, id: number) {
   if (!(await companyCertificateRepository.remove(id))) {
     throw new NotFoundError("Company certificate not found");
   }
+  await auditService.record(actor, {
+    action: "company_certificate.delete",
+    entityType: "company_certificate",
+    entityId: id,
+    summary: `Deleted company certificate #${id}`,
+  });
 }
 
 export async function getFile(id: number) {

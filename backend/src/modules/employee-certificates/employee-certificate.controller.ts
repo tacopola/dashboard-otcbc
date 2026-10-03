@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import { idParamsSchema } from "../../lib/validation";
+import { actorFrom } from "../../middleware/auth.middleware";
 import {
   createEmployeeCertificateSchema,
   listEmployeeCertificatesQuerySchema,
@@ -14,12 +15,12 @@ export async function list(req: Request, res: Response) {
 export async function create(req: Request, res: Response) {
   const input = createEmployeeCertificateSchema.parse(req.body);
   const file = req.file && { originalName: req.file.originalname, buffer: req.file.buffer };
-  res.status(201).json(await employeeCertificateService.create(input, file));
+  res.status(201).json(await employeeCertificateService.create(actorFrom(req), input, file));
 }
 
 export async function remove(req: Request, res: Response) {
   const { id } = idParamsSchema.parse(req.params);
-  await employeeCertificateService.remove(id);
+  await employeeCertificateService.remove(actorFrom(req), id);
   res.status(204).end();
 }
 

@@ -8,7 +8,10 @@ export function UsersPage() {
 
   return (
     <>
-      <PageHeader title="User accounts" description="Admin and HR login accounts for this app." />
+      <PageHeader
+        title="User accounts"
+        description="Provision, deactivate and reset access for everyone who signs in."
+      />
       <main className="flex-1 px-8 py-6">
         {users.data ? (
           <UsersTable users={users.data} />

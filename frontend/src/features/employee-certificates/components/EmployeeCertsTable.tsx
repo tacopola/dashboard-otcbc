@@ -1,7 +1,11 @@
 import { Fragment, useMemo, useState, useTransition } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { StatusBadge, type CertStatus } from "@/components/shared/StatusBadge";
+import { StatusBadge, statusLabel, type CertStatus } from "@/components/shared/StatusBadge";
+import { DownloadButton } from "@/components/shared/DownloadButton";
+import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells";
+import { downloadReport, sheet, yesNo } from "@/lib/report";
+import { useRowSelection } from "@/lib/useRowSelection";
 import { ComplianceBar } from "@/components/shared/ComplianceBar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -23,6 +27,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { errorMessage } from "@/lib/api";
+import { complianceKey } from "@/features/compliance/api";
 import type { CertType } from "@/features/certification-types/api";
 import type { Employee } from "@/features/employees/api";
 import {
@@ -46,18 +51,23 @@ function emptyEntry(): CertEntry {
 
 export function EmployeeCertsTable({
   title,
-  isAdmin,
+  canEdit,
   employees,
   records,
   certTypes,
 }: {
   title: string;
-  isAdmin: boolean;
+  canEdit: boolean;
   employees: Employee[];
   records: EmployeeCertificate[];
   certTypes: CertType[];
 }) {
   const queryClient = useQueryClient();
+  const refresh = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: employeeCertificatesKey }),
+      queryClient.invalidateQueries({ queryKey: complianceKey }),
+    ]);
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -92,6 +102,46 @@ export function EmployeeCertsTable({
       .filter((g) => statusFilter === "all" || g.worst === statusFilter);
   }, [employees, records, search, statusFilter]);
 
+  const selection = useRowSelection(groups.map((g) => g.employee.id));
+  const keyOf = (e: Employee) => e.id;
+
+  /** Selected employees (or everyone shown) and each of their certificate records. */
+  function download() {
+    const people = selection.rowsToExport(
+      employees,
+      groups.map((g) => g.employee),
+      keyOf
+    );
+    const ids = new Set(people.map((e) => e.id));
+    const nameOf = new Map(people.map((e) => [e.id, e.name]));
+    const certs = records.filter((r) => ids.has(r.employeeId));
+    const worstOf = (id: number) => groups.find((g) => g.employee.id === id)?.worst ?? null;
+    return downloadReport(title, [
+      sheet("Employees", people, [
+        { header: "Employee", value: (e) => e.name, width: 24 },
+        { header: "Department", value: (e) => e.department },
+        { header: "Site", value: (e) => e.project?.code },
+        { header: "Certificates", value: (e) => certs.filter((c) => c.employeeId === e.id).length },
+        {
+          header: "Overall status",
+          value: (e) => {
+            const w = worstOf(e.id);
+            return w ? statusLabel(w) : "No certificates";
+          },
+          width: 16,
+        },
+      ]),
+      sheet("Certificates", certs, [
+        { header: "Employee", value: (c) => nameOf.get(c.employeeId), width: 24 },
+        { header: "Certification", value: (c) => c.certification?.name, width: 24 },
+        { header: "Issued", value: (c) => c.issueDate },
+        { header: "Expires", value: (c) => c.expiryDate },
+        { header: "Status", value: (c) => statusLabel(c.status) },
+        { header: "File attached", value: (c) => yesNo(c.fileUrl) },
+      ]),
+    ]);
+  }
+
   const counts = useMemo(
     () => ({
       valid: records.filter((r) => r.status === "valid").length,
@@ -122,7 +172,8 @@ export function EmployeeCertsTable({
           data.set("employeeId", employeeId);
           data.set("certificationId", entry.certificationId);
           data.set("issueDate", entry.issueDate);
-          if (entry.customValidityMonths) data.set("customValidityMonths", entry.customValidityMonths);
+          if (entry.customValidityMonths)
+            data.set("customValidityMonths", entry.customValidityMonths);
           if (entry.file) data.set("file", entry.file);
           await createEmployeeCertificate(data);
         }
@@ -132,7 +183,7 @@ export function EmployeeCertsTable({
         setError(errorMessage(err));
       }
       // Refresh even after a partial failure: earlier entries may have saved.
-      await queryClient.invalidateQueries({ queryKey: employeeCertificatesKey });
+      await refresh();
     });
   }
 
@@ -142,7 +193,7 @@ export function EmployeeCertsTable({
     startTransition(async () => {
       try {
         await deleteEmployeeCertificate(id);
-        await queryClient.invalidateQueries({ queryKey: employeeCertificatesKey });
+        await refresh();
       } catch (err) {
         setError(errorMessage(err));
       }
@@ -160,11 +211,15 @@ export function EmployeeCertsTable({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <ComplianceBar valid={counts.valid} expiringSoon={counts.expiringSoon} expired={counts.expired} />
+          <ComplianceBar
+            valid={counts.valid}
+            expiringSoon={counts.expiringSoon}
+            expired={counts.expired}
+          />
         </CardContent>
       </Card>
 
-      {isAdmin && (
+      {canEdit && (
         <Card className="mt-6">
           <CardHeader>
             <CardTitle>Add certificates</CardTitle>
@@ -192,7 +247,9 @@ export function EmployeeCertsTable({
 
               <div className="space-y-3">
                 {entries.map((entry, i) => {
-                  const selectedType = certTypes.find((ct) => String(ct.id) === entry.certificationId);
+                  const selectedType = certTypes.find(
+                    (ct) => String(ct.id) === entry.certificationId
+                  );
                   return (
                     <div
                       key={i}
@@ -230,7 +287,9 @@ export function EmployeeCertsTable({
                           type="number"
                           min={1}
                           className="w-[160px]"
-                          placeholder={selectedType ? `Default: ${selectedType.validityMonths}` : "Default"}
+                          placeholder={
+                            selectedType ? `Default: ${selectedType.validityMonths}` : "Default"
+                          }
                           value={entry.customValidityMonths}
                           onChange={(e) => updateEntry(i, { customValidityMonths: e.target.value })}
                         />
@@ -265,7 +324,9 @@ export function EmployeeCertsTable({
                 <Button
                   type="submit"
                   disabled={
-                    !employeeId || isPending || !entries.some((e) => e.certificationId && e.issueDate)
+                    !employeeId ||
+                    isPending ||
+                    !entries.some((e) => e.certificationId && e.issueDate)
                   }
                 >
                   {isPending ? "Saving…" : "Save all certificates"}
@@ -300,6 +361,11 @@ export function EmployeeCertsTable({
                 <SelectItem value="expired">Expired</SelectItem>
               </SelectContent>
             </Select>
+            <DownloadButton
+              selectedCount={selection.selectedCount(employees, keyOf)}
+              totalCount={groups.length}
+              onDownload={download}
+            />
           </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -307,7 +373,8 @@ export function EmployeeCertsTable({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead className="w-8 border-l-4 border-l-transparent"></TableHead>
+                <SelectAllHead selection={selection} className="border-l-4 border-l-transparent" />
+                <TableHead className="w-8"></TableHead>
                 <TableHead>Employee</TableHead>
                 <TableHead>Department</TableHead>
                 <TableHead>Certificates</TableHead>
@@ -317,7 +384,7 @@ export function EmployeeCertsTable({
             <TableBody>
               {groups.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-8 text-center text-muted-foreground">
+                  <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
                     No employees match this filter.
                   </TableCell>
                 </TableRow>
@@ -326,9 +393,17 @@ export function EmployeeCertsTable({
                 <Fragment key={g.employee.id}>
                   <TableRow
                     className="cursor-pointer"
-                    onClick={() => setExpandedId(expandedId === g.employee.id ? null : g.employee.id)}
+                    onClick={() =>
+                      setExpandedId(expandedId === g.employee.id ? null : g.employee.id)
+                    }
                   >
-                    <TableCell className="border-l-4 border-l-transparent">
+                    <SelectRowCell
+                      selection={selection}
+                      rowKey={g.employee.id}
+                      label={g.employee.name}
+                      className="border-l-4 border-l-transparent"
+                    />
+                    <TableCell>
                       {expandedId === g.employee.id ? (
                         <ChevronDown className="h-4 w-4 text-muted-foreground" />
                       ) : (
@@ -346,7 +421,7 @@ export function EmployeeCertsTable({
                   </TableRow>
                   {expandedId === g.employee.id && (
                     <TableRow key={`${g.employee.id}-detail`}>
-                      <TableCell colSpan={5} className="bg-muted/30 p-0">
+                      <TableCell colSpan={6} className="bg-muted/30 p-0">
                         {g.records.length === 0 ? (
                           <p className="px-8 py-4 text-sm text-muted-foreground">
                             No certificates on file for {g.employee.name} yet.
@@ -359,7 +434,7 @@ export function EmployeeCertsTable({
                                 <TableHead>Issued</TableHead>
                                 <TableHead>Expires</TableHead>
                                 <TableHead>Status</TableHead>
-                                {isAdmin && <TableHead className="text-right">Actions</TableHead>}
+                                {canEdit && <TableHead className="text-right">Actions</TableHead>}
                               </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -388,7 +463,7 @@ export function EmployeeCertsTable({
                                   <TableCell>
                                     <StatusBadge status={r.status} />
                                   </TableCell>
-                                  {isAdmin && (
+                                  {canEdit && (
                                     <TableCell className="text-right">
                                       <Button
                                         size="sm"

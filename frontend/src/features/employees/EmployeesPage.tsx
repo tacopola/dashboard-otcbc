@@ -1,23 +1,15 @@
-import { PageHeader } from "@/components/shared/PageHeader";
 import { LoadError, TableSkeleton } from "@/components/shared/PageSkeletons";
+import { useProjects } from "@/features/projects/api";
 import { useEmployees } from "./api";
 import { EmployeesTable } from "./components/EmployeesTable";
 
 export function EmployeesPage() {
   const employees = useEmployees();
+  const projects = useProjects();
+  const error = employees.error ?? projects.error;
 
-  return (
-    <>
-      <PageHeader title="Employees" description="People tracked for certification compliance." />
-      <main className="flex-1 px-8 py-6">
-        {employees.data ? (
-          <EmployeesTable employees={employees.data} />
-        ) : employees.isError ? (
-          <LoadError error={employees.error} />
-        ) : (
-          <TableSkeleton rows={8} cols={3} />
-        )}
-      </main>
-    </>
-  );
+  if (employees.data && projects.data) {
+    return <EmployeesTable employees={employees.data} projects={projects.data} />;
+  }
+  return error ? <LoadError error={error} /> : <TableSkeleton rows={8} cols={3} />;
 }

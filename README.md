@@ -20,7 +20,7 @@ docker compose up -d postgres      # (from the repo root) or use any Postgres
 npm install
 npm run db:migrate
 npm run db:seed                    # optional sample certification types
-npm run create-admin -- "Full Name" you@company.com 'StrongPassword123!'
+npm run create-it -- "Full Name" it@company.com 'StrongPassword123!'   # first IT account
 npm run dev                        # API on http://localhost:3000
 
 # Frontend (terminal 2)
@@ -37,7 +37,8 @@ npm run dev                        # app on http://localhost:5173 (proxies /api 
 | `npm run typecheck` / `lint` / `test` | Checks. API tests need `TEST_DATABASE_URL` (see below) |
 | `npm run db:generate` | Generate a migration after editing `src/db/schema/*` |
 | `npm run db:migrate` | Apply pending migrations (also runs on container start) |
-| `npm run create-admin` / `db:seed` | First admin account / sample certification types |
+| `npm run create-it` / `create-admin` | Bootstrap an IT (or admin) account from the CLI; IT provisions everyone else |
+| `npm run db:seed` | Sample certification types |
 | `npm run check-expiry` | Run the daily status refresh + reminder scan once, now |
 
 **Frontend** (`cd frontend`): `npm run dev`, `build` (writes `dist/`), `typecheck`, `lint`.
@@ -64,20 +65,25 @@ HTTP → middleware (auth, upload) → routes → controller → service → rep
 backend/
 ├── src/
 │   ├── modules/
-│   │   ├── auth/                    login, logout, current user
-│   │   ├── users/                   admin/HR login accounts (admin only)
-│   │   ├── employees/               people tracked for compliance
-│   │   ├── certification-types/     the catalog (table: certifications)
-│   │   ├── employee-certificates/   certificate records per employee (+ file uploads)
-│   │   ├── company-certificates/    certificates held by the company (+ file uploads)
-│   │   └── notifications/           daily cron, reminder scan, email template (no routes)
+│   │   ├── auth/                    staff + IT sign-in, logout, current user
+│   │   ├── users/                   account provisioning (IT only)
+│   │   ├── audit/                   audit log of sign-ins and changes (IT only)
+│   │   ├── employees/               people tracked, incl. site + work pass (HR)
+│   │   ├── employee-certificates/   certificate records per employee (HR)
+│   │   ├── certification-types/     the catalog, table: certifications (Administrative)
+│   │   ├── company-certificates/    certificates held by the company (Administrative)
+│   │   ├── projects/                projects / sites + site stats (Administrative)
+│   │   ├── equipment/               equipment / machines and their inspections (Administrative)
+│   │   ├── procurement/             purchases by trade: architectural/structural/mechanical/electrical
+│   │   ├── compliance/              read-only Overview / Renewals / All certificates
+│   │   └── notifications/           daily cron, reminder emails, reminder log
 │   ├── middleware/   auth (authenticate, requireRole), upload, error
 │   ├── config/env.ts all environment variables, validated at startup
 │   ├── db/           Drizzle client, schema/ (one file per table), migrations/
 │   ├── lib/          errors, session (JWT), uploads, cert-expiry rules, validation helpers
 │   ├── app.ts        Express app: middleware + route registration (API only)
 │   └── server.ts     listen + start the cron
-├── scripts/          migrate, seed, create-admin, check-expiry
+├── scripts/          migrate, seed, create-user (create-it / create-admin), check-expiry
 └── tests/            API integration tests
 frontend/src/
 ├── features/<domain>/  api.ts (fetch + query hooks), <Page>.tsx, components/
@@ -100,42 +106,93 @@ Each module has `*.routes.ts`, `*.controller.ts`, `*.service.ts`, `*.repository.
   - Unique-constraint violations become 409.
   - Anything unexpected becomes 500, and the message is hidden in production.
 
-### Auth
+### Auth, roles and departments
 
-The session is a JWT in an httpOnly `token` cookie (SameSite=Lax, 7 days). The cookie
-name, payload, and lifetime are the same as in the earlier Next.js version, so existing
-sessions stay valid. `authenticate` guards every route except `/api/auth/*`. Each module
-declares its role rules in its routes file with `requireRole(...)`:
+The session is a JWT in an httpOnly `token` cookie (SameSite=Lax, 7 days). `authenticate`
+guards every route except `/api/auth/*`, and on each request it loads the account from the
+database. Deactivating an account or changing its role therefore takes effect immediately.
+Each module declares its role rules in its routes file with `requireRole(...)`.
 
-| | admin | hr |
-|---|---|---|
-| View certificates, employees, types | ✓ | ✓ |
-| Edit employees, certification types | ✓ | ✓ |
-| Add/delete employee & company certificate records | ✓ | |
-| Manage user accounts | ✓ | |
+There are three roles and two sign-in pages:
+
+- **`/login`, the main app:** for `admin` and `hr`. The sidebar has Overview, Renewals,
+  the department tabs, and the Reminder log.
+  - **HR** contains Employees, Work passes, Office staff certificates, and Worker certificates.
+  - **Administrative** contains All certificates, Company certificates, Certification types,
+    Projects & sites, and Equipment / Machine.
+  - **Procurement** contains Architectural, Structural, Mechanical, and Electrical. Each is a
+    purchase register (request → approved → ordered → delivered). Totals are in S$; an item
+    is flagged late when it's still open after its required-by date.
+- **`/it/login`, the IT portal:** for `it` only. It has an IT overview, User accounts
+  (create, edit, deactivate/reactivate, reset password, delete), and the Audit log. IT
+  accounts can't use the main app, and admin/HR accounts can't use the IT portal.
+
+**Department access** is defined in one map, `DEPARTMENT_ROLES`, in
+`backend/src/lib/departments.ts` (which enforces it) and `frontend/src/lib/departments.ts`
+(which shows/hides tabs). Overview, Renewals, and the Reminder log only show departments
+the role can access.
+
+> **Temporary: combined staff view.** For the client demo, `admin` and `hr` both get
+> every department. To restrict HR to the HR department, set `administrative: ["admin"]`
+> (and `procurement` as agreed) in **both** files. The API tests read the same map, so
+> they pass either way.
+
+| | admin | hr | it |
+|---|---|---|---|
+| Overview, Renewals, Reminder log, HR, Administrative, Procurement | ✓ | ✓ (temporary, see above) | |
+| User accounts, audit log | | | ✓ |
+
+IT can't deactivate, delete, or change the role of its own account. Nobody can remove the
+last active IT account.
+
+Reminder emails go to every active admin and HR account. They cover employee and company
+certificates, equipment inspections, and work passes, and are sent at 30, 14, and 7 days
+before expiry and on expiry. Equipment and work passes are renewed by updating their date;
+the reminder log is keyed by expiry date, so a renewal starts a fresh round of reminders.
+
+### Reports
+
+Every table has row checkboxes and a **Download** button. It produces an Excel (`.xlsx`)
+file of the ticked rows, or of everything currently shown (after filters) when nothing is
+ticked. Workbooks are built in the browser (`frontend/src/lib/report.ts`, using
+`write-excel-file`, loaded only when someone downloads). On **Projects & sites**, the
+download is a project report with one sheet each for the projects, their workers,
+the workers' certificates, equipment / machines, and procurement.
 
 ## API
 
 All responses are JSON. Errors are always `{ "error": string, "details"?: [...] }`.
 
-| Method | Path | Notes |
-|---|---|---|
-| POST | `/api/auth/login` | `{ email, password }` → user, sets cookie |
-| POST | `/api/auth/logout` | 204 |
-| GET | `/api/auth/me` | current user, 401 if signed out |
-| GET/POST | `/api/users` | admin only |
-| PATCH/DELETE | `/api/users/:id` | blank `password` on PATCH keeps the current one |
-| GET/POST | `/api/employees` | `?type=office_staff\|worker` |
-| PATCH/DELETE | `/api/employees/:id` | delete cascades to certificate records |
-| GET/POST | `/api/certification-types` | |
-| PATCH/DELETE | `/api/certification-types/:id` | delete cascades to certificate records |
-| GET/POST | `/api/employee-certificates` | `?employeeType=`; POST is multipart (`file` optional) |
-| DELETE | `/api/employee-certificates/:id` | |
-| GET | `/api/employee-certificates/:id/file` | download the uploaded file |
-| GET/POST | `/api/company-certificates` | POST is multipart (`file` optional) |
-| DELETE | `/api/company-certificates/:id` | |
-| GET | `/api/company-certificates/:id/file` | |
-| GET | `/api/health` | liveness check |
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| POST | `/api/auth/login` | admin, hr | `{ email, password }` → user, sets cookie |
+| POST | `/api/auth/it-login` | it | same, for the IT portal |
+| POST | `/api/auth/logout` | anyone | 204 |
+| GET | `/api/auth/me` | signed in | current user, 401 if signed out/deactivated |
+| GET/POST | `/api/users` | it | |
+| PATCH/DELETE | `/api/users/:id` | it | PATCH: name, email, role |
+| POST | `/api/users/:id/activate`, `/deactivate`, `/reset-password` | it | reset: `{ password }` |
+| GET | `/api/audit-logs` | it | `?q=&action=<prefix>&limit=&offset=` → `{ entries, total }` |
+| GET/POST | `/api/procurement` | procurement dept | `?category=architectural\|structural\|mechanical\|electrical`; items include `total`, `late` |
+| PATCH/DELETE | `/api/procurement/:id` | procurement dept | status → `delivered` records today's date if none given |
+| GET | `/api/procurement/summary` | procurement dept | `{ open, late, openValue }` for the Overview |
+| GET/POST | `/api/employees` | HR dept | `?type=office_staff\|worker`; includes site + work pass |
+| PATCH/DELETE | `/api/employees/:id` | HR dept | delete cascades to certificate records |
+| GET/POST | `/api/employee-certificates` | HR dept | `?employeeType=`; POST is multipart (`file` optional) |
+| DELETE | `/api/employee-certificates/:id` | HR dept | |
+| GET | `/api/employee-certificates/:id/file` | HR dept | download the uploaded file |
+| GET | `/api/certification-types` | admin, hr | |
+| POST/PATCH/DELETE | `/api/certification-types[/:id]` | Administrative dept | delete cascades to certificate records |
+| GET/POST, DELETE | `/api/company-certificates[/:id]` | Administrative dept | POST is multipart |
+| GET | `/api/company-certificates/:id/file` | Administrative dept | |
+| GET | `/api/projects` | admin, hr | with headcount, non-compliant workers, equipment counts |
+| POST/PATCH/DELETE | `/api/projects[/:id]` | Administrative dept | delete unassigns employees/equipment |
+| GET/POST, PATCH/DELETE | `/api/equipment[/:id]` | Administrative dept | POST/PATCH multipart (inspection certificate `file`) |
+| GET | `/api/equipment/:id/file` | Administrative dept | |
+| GET | `/api/compliance/summary` | admin, hr | Overview data, scoped by role |
+| GET | `/api/compliance/items` | admin, hr | `?within=<days>&kinds=a,b`; scoped by role |
+| GET | `/api/notifications/log` | admin, hr | reminders sent, scoped by role |
+| GET | `/api/health` | anyone | liveness check |
 
 Create returns 201, delete returns 204, and an unknown id returns 404. A certificate's
 `expiryDate` and `status` are computed on the server and never accepted from the client.

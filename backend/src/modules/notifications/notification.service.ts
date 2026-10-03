@@ -1,10 +1,18 @@
 import { daysUntil } from "../../lib/cert-expiry";
+import { canAccess, KIND_DEPARTMENT } from "../../lib/departments";
+import type { Role } from "../../lib/session";
 import * as userRepository from "../users/user.repository";
 import { sendEmail } from "./email.client";
-import { htmlFor, subjectFor, textFor } from "./email-template";
+import { htmlFor, subjectFor, textFor, type ReminderItem } from "./email-template";
 import * as notificationRepository from "./notification.repository";
 
 export type NotificationTier = "30_day" | "14_day" | "7_day" | "expired";
+
+export const WORK_PASS_LABELS = {
+  work_permit: "Work Permit",
+  s_pass: "S Pass",
+  employment_pass: "Employment Pass",
+} as const;
 
 const TIER_THRESHOLDS: { tier: NotificationTier; maxDays: number }[] = [
   { tier: "30_day", maxDays: 30 },
@@ -18,48 +26,79 @@ const TIER_THRESHOLDS: { tier: NotificationTier; maxDays: number }[] = [
  * Returns every tier whose threshold has been reached (not just an exact
  * day match), so a tier is still caught the next run even if the cron
  * missed the exact day it fell on. Callers dedupe against the notification
- * log so a tier is still only ever sent once per record.
+ * logs so a tier is still only ever sent once per record (and expiry date).
  */
 export function tiersDueForDays(days: number): NotificationTier[] {
   return TIER_THRESHOLDS.filter((t) => days <= t.maxDays).map((t) => t.tier);
 }
 
-interface DueNotification {
-  certId: number;
-  tier: NotificationTier;
-  certName: string;
-  expiryDate: string;
-  // The employee's name, or null for a company-wide certificate.
-  holderName: string | null;
+/** One kind of thing that gets reminders, and how to dedupe/log it. */
+interface ReminderSource {
+  rows: (ReminderItem & { id: number })[];
+  // Certificate records never change their expiry date, so their logs key on
+  // (record, tier). Equipment and work passes are renewed in place, so theirs
+  // also key on the expiry date — a renewal starts a fresh round of reminders.
+  keyedByExpiry: boolean;
+  listSent: (ids: number[]) => Promise<{ id: number; tier: string; expiryDate?: string }[]>;
+  log: (id: number, expiryDate: string, tier: NotificationTier) => Promise<void>;
 }
 
-function dueNotifications<T extends { id: number; expiryDate: string; certName: string }>(
-  rows: T[],
-  holderName: (row: T) => string | null
-): DueNotification[] {
-  return rows.flatMap((row) =>
-    tiersDueForDays(daysUntil(row.expiryDate)).map((tier) => ({
-      certId: row.id,
-      tier,
-      certName: row.certName,
-      expiryDate: row.expiryDate,
-      holderName: holderName(row),
-    }))
-  );
+const sentKey = (id: number, tier: string, expiryDate?: string) =>
+  expiryDate ? `${id}:${expiryDate}:${tier}` : `${id}:${tier}`;
+
+async function loadSources(): Promise<ReminderSource[]> {
+  const [employeeCerts, companyCerts, equipmentRows, workPasses] = await Promise.all([
+    notificationRepository.listEmployeeCertificatesForScan(),
+    notificationRepository.listCompanyCertificatesForScan(),
+    notificationRepository.listEquipmentForScan(),
+    notificationRepository.listWorkPassesForScan(),
+  ]);
+  return [
+    {
+      rows: employeeCerts.map((r) => ({ ...r, kind: "certification" as const })),
+      keyedByExpiry: false,
+      listSent: notificationRepository.listSentForEmployeeCertificates,
+      log: (id, _expiry, tier) => notificationRepository.logEmployeeCertificate(id, tier),
+    },
+    {
+      rows: companyCerts.map((r) => ({ ...r, kind: "certification" as const, holderName: null })),
+      keyedByExpiry: false,
+      listSent: notificationRepository.listSentForCompanyCertificates,
+      log: (id, _expiry, tier) => notificationRepository.logCompanyCertificate(id, tier),
+    },
+    {
+      rows: equipmentRows.map((r) => ({
+        id: r.id,
+        expiryDate: r.expiryDate,
+        kind: "inspection" as const,
+        name: r.identifier ? `${r.name} (${r.identifier})` : r.name,
+        holderName: null,
+      })),
+      keyedByExpiry: true,
+      listSent: notificationRepository.listSentForEquipment,
+      log: notificationRepository.logEquipment,
+    },
+    {
+      rows: workPasses.map((r) => ({
+        id: r.id,
+        expiryDate: r.expiryDate,
+        kind: "work_pass" as const,
+        name: r.workPassType ? WORK_PASS_LABELS[r.workPassType] : "Work pass",
+        holderName: r.holderName,
+      })),
+      keyedByExpiry: true,
+      listSent: notificationRepository.listSentForWorkPasses,
+      log: notificationRepository.logWorkPass,
+    },
+  ];
 }
 
-/** Drops any (record, tier) that has already been logged as sent. */
-function notYetSent(due: DueNotification[], sent: { certId: number; tier: string }[]) {
-  const sentKeys = new Set(sent.map((s) => `${s.certId}:${s.tier}`));
-  return due.filter((d) => !sentKeys.has(`${d.certId}:${d.tier}`));
-}
-
-// Recipients are every admin/hr login account — never the tracked employee
-// (no login of their own).
-async function sendToAll(recipients: string[], n: DueNotification) {
-  const subject = subjectFor(n.tier, n.certName, n.holderName);
-  const text = textFor(n.tier, n.certName, n.expiryDate, n.holderName);
-  const html = htmlFor(n.tier, n.certName, n.expiryDate, n.holderName);
+// Recipients are every active admin/HR account — never the tracked employee
+// (no login of their own) and never IT.
+async function sendToAll(recipients: string[], tier: NotificationTier, item: ReminderItem) {
+  const subject = subjectFor(tier, item);
+  const text = textFor(tier, item);
+  const html = htmlFor(tier, item);
 
   for (const to of recipients) {
     try {
@@ -73,41 +112,36 @@ async function sendToAll(recipients: string[], n: DueNotification) {
 }
 
 /**
- * Scans employee and company certificates, finds ones that have reached a
- * 30/14/7-day or expiry milestone, and emails every admin/hr account —
- * skipping any tier already logged for that record.
+ * Finds employee/company certificates, equipment inspections and work passes
+ * that have reached a 30/14/7-day or expiry milestone, and emails every
+ * admin/HR account — skipping any tier already sent for that record.
  */
 export async function runExpiryNotificationScan() {
-  const [employeeRows, companyRows, recipientRows] = await Promise.all([
-    notificationRepository.listEmployeeCertificatesForScan(),
-    notificationRepository.listCompanyCertificatesForScan(),
-    userRepository.listEmails(),
+  const [sources, recipientRows] = await Promise.all([
+    loadSources(),
+    userRepository.listReminderRecipients(),
   ]);
-  const scanned = employeeRows.length + companyRows.length;
   const recipients = recipientRows.map((r) => r.email);
-
-  const dueEmployee = dueNotifications(employeeRows, (r) => r.employeeName);
-  const dueCompany = dueNotifications(companyRows, () => null);
-  if (recipients.length === 0 || (dueEmployee.length === 0 && dueCompany.length === 0)) {
-    return { scanned, sent: 0 };
-  }
-
-  const uniqueIds = (due: DueNotification[]) => [...new Set(due.map((d) => d.certId))];
-  const [sentEmployee, sentCompany] = await Promise.all([
-    notificationRepository.listSentForEmployeeCertificates(uniqueIds(dueEmployee)),
-    notificationRepository.listSentForCompanyCertificates(uniqueIds(dueCompany)),
-  ]);
-
+  const scanned = sources.reduce((n, s) => n + s.rows.length, 0);
   let sent = 0;
-  for (const n of notYetSent(dueEmployee, sentEmployee)) {
-    await sendToAll(recipients, n);
-    await notificationRepository.logEmployeeNotification(n.certId, n.tier);
-    sent++;
-  }
-  for (const n of notYetSent(dueCompany, sentCompany)) {
-    await sendToAll(recipients, n);
-    await notificationRepository.logCompanyNotification(n.certId, n.tier);
-    sent++;
+  if (recipients.length === 0) return { scanned, sent };
+
+  for (const source of sources) {
+    const due = source.rows.flatMap((row) =>
+      tiersDueForDays(daysUntil(row.expiryDate)).map((tier) => ({ row, tier }))
+    );
+    if (due.length === 0) continue;
+
+    const alreadySent = await source.listSent([...new Set(due.map((d) => d.row.id))]);
+    const sentKeys = new Set(alreadySent.map((s) => sentKey(s.id, s.tier, s.expiryDate)));
+    for (const { row, tier } of due) {
+      const key = sentKey(row.id, tier, source.keyedByExpiry ? row.expiryDate : undefined);
+      if (sentKeys.has(key)) continue;
+      await sendToAll(recipients, tier, row);
+      await source.log(row.id, row.expiryDate, tier);
+      sentKeys.add(key);
+      sent++;
+    }
   }
 
   return { scanned, sent };
@@ -117,4 +151,34 @@ export async function runExpiryNotificationScan() {
 export async function runDailyExpiryCheck() {
   await notificationRepository.refreshAllStatuses();
   return runExpiryNotificationScan();
+}
+
+export type ReminderLogKind =
+  "employee_certificate" | "company_certificate" | "equipment_inspection" | "work_pass";
+
+/** Most recent reminders sent, newest first, for departments the role can access. */
+export async function listRecentlySent(role: Role, limit = 200) {
+  const r = await notificationRepository.listRecentlySent(limit);
+  const entries = [
+    ...r.employeeCerts.map((e) => ({ ...e, kind: "employee_certificate" as const })),
+    ...r.companyCerts.map((e) => ({
+      ...e,
+      kind: "company_certificate" as const,
+      holderName: null,
+    })),
+    ...r.equipmentRows.map((e) => ({
+      ...e,
+      kind: "equipment_inspection" as const,
+      holderName: null,
+    })),
+    ...r.workPasses.map(({ workPassType, ...e }) => ({
+      ...e,
+      kind: "work_pass" as const,
+      name: workPassType ? WORK_PASS_LABELS[workPassType] : "Work pass",
+    })),
+  ];
+  return entries
+    .filter((e) => canAccess(role, KIND_DEPARTMENT[e.kind]))
+    .sort((a, b) => b.notifiedAt.getTime() - a.notifiedAt.getTime())
+    .slice(0, limit);
 }

@@ -6,3 +6,6 @@ export const loginSchema = z.object({
 });
 
 export type LoginInput = z.infer<typeof loginSchema>;
+
+/** The main app (admin/HR) and the IT portal have separate sign-in pages. */
+export type Portal = "staff" | "it";
