@@ -4,13 +4,19 @@ import type { CertStatus } from "@/components/shared/StatusBadge";
 
 export type EmployeeType = "office_staff" | "worker";
 
-export type WorkPassType = "work_permit" | "s_pass" | "employment_pass";
+/** "local" = Singapore citizen / PR: no pass, so no number or expiry. */
+export type WorkPassType = "work_permit" | "s_pass" | "employment_pass" | "local";
 
 export const WORK_PASS_LABELS: Record<WorkPassType, string> = {
   work_permit: "Work Permit",
   s_pass: "S Pass",
   employment_pass: "Employment Pass",
+  local: "Local (SG citizen / PR)",
 };
+
+/** Label for an employee's pass type; blank means nobody has recorded it yet. */
+export const workPassLabel = (type: WorkPassType | null) =>
+  type ? WORK_PASS_LABELS[type] : "Not recorded";
 
 export interface Employee {
   id: number;

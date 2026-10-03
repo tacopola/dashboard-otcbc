@@ -4,7 +4,7 @@ import { canAccess } from "@/lib/departments";
 import { downloadReport, sheet, yesNo, type ReportSheet } from "@/lib/report";
 import type { Role } from "@/features/auth/api";
 import type { EmployeeCertificate } from "@/features/employee-certificates/api";
-import { WORK_PASS_LABELS, type Employee } from "@/features/employees/api";
+import { workPassLabel, type Employee } from "@/features/employees/api";
 import { CATEGORY_LABELS, type Equipment } from "@/features/equipment/api";
 import { CATEGORIES, STATUS_LABELS, type ProcurementItem } from "@/features/procurement/api";
 import { PROJECT_STATUS_LABELS, type Project } from "./api";
@@ -77,7 +77,7 @@ export async function downloadProjectReport(projects: Project[], role: Role) {
       { header: "Department", value: (e) => e.department },
       {
         header: "Work pass",
-        value: (e) => (e.workPassType ? WORK_PASS_LABELS[e.workPassType] : "None"),
+        value: (e) => workPassLabel(e.workPassType),
       },
       { header: "Pass no.", value: (e) => e.workPassNumber },
       { header: "Pass expiry", value: (e) => e.workPassExpiry },

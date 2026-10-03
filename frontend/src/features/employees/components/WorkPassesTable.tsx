@@ -30,6 +30,7 @@ import {
   employeesKey,
   updateWorkPass,
   WORK_PASS_LABELS,
+  workPassLabel,
   type Employee,
   type WorkPassInput,
   type WorkPassType,
@@ -52,7 +53,8 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
   });
   const [error, setError] = useState<string | null>(null);
 
-  const withPass = employees.filter((e) => e.workPassType);
+  const withPass = employees.filter((e) => e.workPassType && e.workPassType !== "local");
+  const locals = employees.filter((e) => e.workPassType === "local").length;
   const counts = {
     valid: withPass.filter((e) => e.workPassStatus === "valid").length,
     expiringSoon: withPass.filter((e) => e.workPassStatus === "expiring_soon").length,
@@ -69,7 +71,13 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
           (e.workPassNumber ?? "").toLowerCase().includes(q)
       )
       .filter((e) =>
-        filter === "all" ? true : filter === "none" ? !e.workPassType : e.workPassStatus === filter
+        filter === "all"
+          ? true
+          : filter === "none"
+            ? !e.workPassType
+            : filter === "local"
+              ? e.workPassType === "local"
+              : e.workPassStatus === filter
       )
       .sort((a, b) => (a.workPassExpiry ?? "9999").localeCompare(b.workPassExpiry ?? "9999"));
   }, [employees, search, filter]);
@@ -85,7 +93,7 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
         { header: "Type", value: (e) => (e.employeeType === "worker" ? "Worker" : "Office staff") },
         {
           header: "Pass type",
-          value: (e) => (e.workPassType ? WORK_PASS_LABELS[e.workPassType] : "None (citizen/PR)"),
+          value: (e) => workPassLabel(e.workPassType),
           width: 18,
         },
         { header: "Pass no.", value: (e) => e.workPassNumber },
@@ -109,10 +117,11 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
 
   function handleSave(id: number) {
     setError(null);
-    // No pass type = citizen/PR: clear the number and expiry along with it.
-    const input = form.workPassType
-      ? form
-      : { workPassType: "" as const, workPassNumber: "", workPassExpiry: "" };
+    // Not recorded or local (citizen/PR): there's no number or expiry to keep.
+    const input =
+      form.workPassType && form.workPassType !== "local"
+        ? form
+        : { ...form, workPassNumber: "", workPassExpiry: "" };
     startTransition(async () => {
       try {
         await updateWorkPass(id, input);
@@ -133,7 +142,8 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
         <CardHeader>
           <CardTitle>Work pass validity</CardTitle>
           <CardDescription>
-            {withPass.length} of {employees.length} employees hold a work pass.
+            {withPass.length} of {employees.length} employees hold a work pass · {locals} local
+            (citizen / PR).
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -169,7 +179,8 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                 <SelectItem value="valid">Valid</SelectItem>
                 <SelectItem value="expiring_soon">Expiring soon</SelectItem>
                 <SelectItem value="expired">Expired</SelectItem>
-                <SelectItem value="none">No pass (citizen/PR)</SelectItem>
+                <SelectItem value="local">Local (citizen / PR)</SelectItem>
+                <SelectItem value="none">Not recorded</SelectItem>
               </SelectContent>
             </Select>
             <DownloadButton
@@ -220,7 +231,7 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value={NO_PASS}>None (citizen/PR)</SelectItem>
+                          <SelectItem value={NO_PASS}>Not recorded</SelectItem>
                           {Object.entries(WORK_PASS_LABELS).map(([value, label]) => (
                             <SelectItem key={value} value={value}>
                               {label}
@@ -233,7 +244,7 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                       <Input
                         aria-label="Pass number"
                         className="w-[130px]"
-                        disabled={!form.workPassType}
+                        disabled={!form.workPassType || form.workPassType === "local"}
                         value={form.workPassNumber}
                         onChange={(ev) => setForm({ ...form, workPassNumber: ev.target.value })}
                       />
@@ -242,7 +253,7 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                       <Input
                         aria-label="Pass expiry"
                         type="date"
-                        disabled={!form.workPassType}
+                        disabled={!form.workPassType || form.workPassType === "local"}
                         value={form.workPassExpiry}
                         onChange={(ev) => setForm({ ...form, workPassExpiry: ev.target.value })}
                       />
@@ -262,7 +273,7 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                     <SelectRowCell selection={selection} rowKey={e.id} label={e.name} />
                     <TableCell className="font-medium text-foreground">{e.name}</TableCell>
                     <TableCell className="text-muted-foreground">
-                      {e.workPassType ? WORK_PASS_LABELS[e.workPassType] : "None"}
+                      {workPassLabel(e.workPassType)}
                     </TableCell>
                     <TableCell className="tabular-nums text-muted-foreground">
                       {e.workPassNumber ?? "—"}

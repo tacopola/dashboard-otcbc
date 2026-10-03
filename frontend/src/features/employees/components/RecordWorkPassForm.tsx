@@ -48,11 +48,14 @@ export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
     setNotice(null);
   }
 
+  const isLocal = form.workPassType === "local";
+
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setNotice(null);
-    const { employeeId, ...pass } = form;
+    const { employeeId, ...entered } = form;
+    const pass = isLocal ? { ...entered, workPassNumber: "", workPassExpiry: "" } : entered;
     const name = employees.find((x) => String(x.id) === employeeId)?.name;
     startTransition(async () => {
       try {
@@ -74,8 +77,9 @@ export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
       <CardHeader>
         <CardTitle>Record a work pass</CardTitle>
         <CardDescription>
-          Choose the employee, then enter their Work Permit / S Pass / EP details. To renew, choose
-          the employee and change the expiry date.
+          Choose the employee, then enter their Work Permit / S Pass / EP details. For Singapore
+          citizens and PRs choose Local — no pass number or expiry needed. To renew, choose the
+          employee and change the expiry date.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -127,6 +131,7 @@ export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
               <Input
                 id="wp-number"
                 className="w-[150px]"
+                disabled={isLocal}
                 value={form.workPassNumber}
                 onChange={(e) => setForm({ ...form, workPassNumber: e.target.value })}
               />
@@ -136,7 +141,8 @@ export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
               <Input
                 id="wp-expiry"
                 type="date"
-                required
+                required={!isLocal}
+                disabled={isLocal}
                 value={form.workPassExpiry}
                 onChange={(e) => setForm({ ...form, workPassExpiry: e.target.value })}
               />
