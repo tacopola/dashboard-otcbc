@@ -12,6 +12,7 @@ export const WORK_PASS_LABELS = {
   work_permit: "Work Permit",
   s_pass: "S Pass",
   employment_pass: "Employment Pass",
+  local: "Local (SG citizen / PR)",
 } as const;
 
 const TIER_THRESHOLDS: { tier: NotificationTier; maxDays: number }[] = [

@@ -355,6 +355,29 @@ describe.skipIf(!enabled)("API", async () => {
         .expect(400);
     });
 
+    it("local (citizen / PR) employees keep no pass number or expiry", async () => {
+      const res = await hr
+        .post("/api/employees")
+        .send({
+          name: `Local ${tag}`,
+          employeeType: "worker",
+          workPassType: "local",
+          workPassNumber: "S1234567A",
+          workPassExpiry: "2030-01-01",
+        })
+        .expect(201);
+      created.employees.push(res.body.id);
+      expect(res.body).toMatchObject({
+        workPassType: "local",
+        workPassNumber: null,
+        workPassExpiry: null,
+      });
+      await hr
+        .patch(`/api/employees/${res.body.id}`)
+        .send({ workPassExpiry: "2030-01-01" })
+        .expect(400);
+    });
+
     it("clears blank fields and unassigns sites", async () => {
       const res = await hr
         .patch(`/api/employees/${officeId}`)

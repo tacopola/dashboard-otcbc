@@ -33,7 +33,7 @@ import {
   updateEmployee,
   deleteEmployee,
   employeesKey,
-  WORK_PASS_LABELS,
+  workPassLabel,
   type Employee,
   type EmployeeType,
 } from "../api";
@@ -79,7 +79,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
         { header: "Email", value: (e) => e.email, width: 26 },
         {
           header: "Work pass",
-          value: (e) => (e.workPassType ? WORK_PASS_LABELS[e.workPassType] : "None"),
+          value: (e) => workPassLabel(e.workPassType),
         },
         { header: "Pass no.", value: (e) => e.workPassNumber },
         { header: "Pass expiry", value: (e) => e.workPassExpiry },

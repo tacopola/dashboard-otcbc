@@ -14,11 +14,13 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "expired",
 ]);
 
-// Singapore work passes held by foreign employees (citizens/PRs have none).
+// Singapore work passes held by foreign employees. "local" = Singapore
+// citizen / PR: needs no pass, so no number or expiry. Null = not recorded yet.
 export const workPassTypeEnum = pgEnum("work_pass_type", [
   "work_permit",
   "s_pass",
   "employment_pass",
+  "local",
 ]);
 
 export const projectStatusEnum = pgEnum("project_status", ["active", "on_hold", "completed"]);

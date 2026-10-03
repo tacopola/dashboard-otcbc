@@ -3,7 +3,7 @@ import { optionalId, optionalIsoDate, optionalText } from "../../lib/validation"
 
 export const employeeTypeSchema = z.enum(["office_staff", "worker"]);
 
-export const workPassTypeSchema = z.enum(["work_permit", "s_pass", "employment_pass"]);
+export const workPassTypeSchema = z.enum(["work_permit", "s_pass", "employment_pass", "local"]);
 
 // employeeType has a DB-level default (for the migration backfill on existing
 // rows), but every *new* employee must explicitly pick office_staff or worker.

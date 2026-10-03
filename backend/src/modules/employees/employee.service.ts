@@ -22,12 +22,23 @@ async function assertValid(values: {
   if (values.projectId && !(await projectRepository.findById(values.projectId))) {
     throw new BadRequestError("Invalid projectId");
   }
+  if (values.workPassType === "local" && values.workPassExpiry) {
+    throw new BadRequestError("Local (citizen / PR) employees have no work pass expiry");
+  }
   if (values.workPassExpiry && !values.workPassType) {
     throw new BadRequestError("Choose the work pass type for this expiry date");
   }
 }
 
-export async function create(actor: Actor, input: CreateEmployeeInput) {
+/** Locals (citizen/PR) hold no pass, so there is no number or expiry to keep. */
+function withoutLocalPassDetails<T extends { workPassType?: string | null }>(input: T): T {
+  return input.workPassType === "local"
+    ? { ...input, workPassNumber: null, workPassExpiry: null }
+    : input;
+}
+
+export async function create(actor: Actor, rawInput: CreateEmployeeInput) {
+  const input = withoutLocalPassDetails(rawInput);
   await assertValid(input);
   const employee = await employeeRepository.create(input);
   await auditService.record(actor, {
@@ -39,7 +50,8 @@ export async function create(actor: Actor, input: CreateEmployeeInput) {
   return employee;
 }
 
-export async function update(actor: Actor, id: number, input: UpdateEmployeeInput) {
+export async function update(actor: Actor, id: number, rawInput: UpdateEmployeeInput) {
+  const input = withoutLocalPassDetails(rawInput);
   const existing = await employeeRepository.findById(id);
   if (!existing) throw new NotFoundError("Employee not found");
   await assertValid({ ...existing, ...input });
