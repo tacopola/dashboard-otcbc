@@ -1,36 +1,204 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# OTCBC Certification Tracker
 
-## Getting Started
+Tracks certification compliance for Ong Teng Chong Building Contractor: employee
+certificates (office staff and workers), company certificates, and the catalog of
+certification types. Sends email reminders 30/14/7 days before and on expiry.
 
-First, run the development server:
+The repo holds two independent projects, each with its own `package.json`, lockfile and Dockerfile:
+
+- **`backend/`:** Node.js, Express 5, TypeScript, Drizzle ORM, PostgreSQL, Zod. A REST API under `/api`.
+- **`frontend/`:** React 19, TypeScript, Vite, React Router, TanStack Query, Tailwind. A single-page app.
+- **Deploy:** `docker compose` runs three containers. `postgres` holds the data. `backend` serves the API. `frontend` is nginx: it serves the built app and proxies `/api` to the backend.
+
+## Getting started
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+# Backend (terminal 1)
+cd backend
+cp .env.example .env               # set JWT_SECRET; DATABASE_URL points at local Postgres
+docker compose up -d postgres      # (from the repo root) or use any Postgres
+npm install
+npm run db:migrate
+npm run db:seed                    # optional sample certification types
+npm run create-it -- "Full Name" it@company.com 'StrongPassword123!'   # first IT account
+npm run dev                        # API on http://localhost:3000
+
+# Frontend (terminal 2)
+cd frontend
+npm install
+npm run dev                        # app on http://localhost:5173 (proxies /api → :3000)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+**Backend** (`cd backend`):
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Script | |
+|---|---|
+| `npm run dev` / `npm start` | API in watch mode / production |
+| `npm run typecheck` / `lint` / `test` | Checks. API tests need `TEST_DATABASE_URL` (see below) |
+| `npm run db:generate` | Generate a migration after editing `src/db/schema/*` |
+| `npm run db:migrate` | Apply pending migrations (also runs on container start) |
+| `npm run create-it` / `create-admin` | Bootstrap an IT (or admin) account from the CLI; IT provisions everyone else |
+| `npm run db:seed` | Sample certification types |
+| `npm run check-expiry` | Run the daily status refresh + reminder scan once, now |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+**Frontend** (`cd frontend`): `npm run dev`, `build` (writes `dist/`), `typecheck`, `lint`.
 
-## Learn More
+**Production:** copy `backend/.env.example` to `backend/.env` and fill it in. Optionally copy
+`.env.example` to `.env` at the repo root to set the Postgres credentials. Then run
+`docker compose up -d --build`.
 
-To learn more about Next.js, take a look at the following resources:
+**Tests:** unit tests always run. The API integration tests in `backend/tests/` run only
+when `TEST_DATABASE_URL` points at a **disposable, migrated** database. They create and
+remove their own rows, and the reminder test marks due reminders as sent for every
+record in that database. Never point it at production.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Architecture
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+A modular monolith: one backend, organized by business domain, with the same layers
+in every module.
 
-## Deploy on Vercel
+```
+HTTP → middleware (auth, upload) → routes → controller → service → repository → Drizzle → PostgreSQL
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```
+backend/
+├── src/
+│   ├── modules/
+│   │   ├── auth/                    staff + IT sign-in, logout, current user
+│   │   ├── users/                   account provisioning (IT only)
+│   │   ├── audit/                   audit log of sign-ins and changes (IT only)
+│   │   ├── employees/               people tracked, incl. site + work pass (HR)
+│   │   ├── employee-certificates/   certificate records per employee (HR)
+│   │   ├── certification-types/     the catalog, table: certifications (Administrative)
+│   │   ├── company-certificates/    certificates held by the company (Administrative)
+│   │   ├── projects/                projects / sites + site stats (Administrative)
+│   │   ├── equipment/               equipment / machines and their inspections (Administrative)
+│   │   ├── procurement/             purchases by trade: architectural/structural/mechanical/electrical
+│   │   ├── compliance/              read-only Overview / Renewals / All certificates
+│   │   └── notifications/           daily cron, reminder emails, reminder log
+│   ├── middleware/   auth (authenticate, requireRole), upload, error
+│   ├── config/env.ts all environment variables, validated at startup
+│   ├── db/           Drizzle client, schema/ (one file per table), migrations/
+│   ├── lib/          errors, session (JWT), uploads, cert-expiry rules, validation helpers
+│   ├── app.ts        Express app: middleware + route registration (API only)
+│   └── server.ts     listen + start the cron
+├── scripts/          migrate, seed, create-user (create-it / create-admin), check-expiry
+└── tests/            API integration tests
+frontend/src/
+├── features/<domain>/  api.ts (fetch + query hooks), <Page>.tsx, components/
+├── components/ui       shadcn primitives
+├── components/shared   PageHeader, StatusBadge, ComplianceBar, skeletons
+├── layouts/            AppLayout (session guard) + AppShell (sidebar)
+├── lib/                api client, cn()
+├── routes.tsx
+└── main.tsx
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Each module has `*.routes.ts`, `*.controller.ts`, `*.service.ts`, `*.repository.ts` and `*.schema.ts`:
+
+- **Controllers** handle HTTP only: they parse params, query, and body with the module's Zod schema, call the service, and send the response.
+- **Services** hold the business rules, such as computing expiry from validity months, rejecting duplicate emails, and returning 404 for missing records. They throw `AppError` subclasses (`lib/errors`) and never touch `req`/`res`.
+- **Repositories** hold every Drizzle query and no business rules.
+- **Cross-module calls:** a service may call another module's service, for example `certificationTypeService.resolveValidityMonths`. It may also read through another module's repository for simple lookups, such as checking that an employee exists.
+- **Errors:** the error middleware turns any error into `{ "error": message }`.
+  - Zod errors become 400 and also include `details`.
+  - Unique-constraint violations become 409.
+  - Anything unexpected becomes 500, and the message is hidden in production.
+
+### Auth, roles and departments
+
+The session is a JWT in an httpOnly `token` cookie (SameSite=Lax, 7 days). `authenticate`
+guards every route except `/api/auth/*`, and on each request it loads the account from the
+database. Deactivating an account or changing its role therefore takes effect immediately.
+Each module declares its role rules in its routes file with `requireRole(...)`.
+
+There are three roles and two sign-in pages:
+
+- **`/login`, the main app:** for `admin` and `hr`. The sidebar has Overview, Renewals,
+  the department tabs, and the Reminder log.
+  - **HR** contains Employees, Work passes, Office staff certificates, and Worker certificates.
+  - **Administrative** contains All certificates, Company certificates, Certification types,
+    Projects & sites, and Equipment / Machine.
+  - **Procurement** contains Architectural, Structural, Mechanical, and Electrical. Each is a
+    purchase register (request → approved → ordered → delivered). Totals are in S$; an item
+    is flagged late when it's still open after its required-by date.
+- **`/it/login`, the IT portal:** for `it` only. It has an IT overview, User accounts
+  (create, edit, deactivate/reactivate, reset password, delete), and the Audit log. IT
+  accounts can't use the main app, and admin/HR accounts can't use the IT portal.
+
+**Department access** is defined in one map, `DEPARTMENT_ROLES`, in
+`backend/src/lib/departments.ts` (which enforces it) and `frontend/src/lib/departments.ts`
+(which shows/hides tabs). Overview, Renewals, and the Reminder log only show departments
+the role can access.
+
+> **Temporary: combined staff view.** For the client demo, `admin` and `hr` both get
+> every department. To restrict HR to the HR department, set `administrative: ["admin"]`
+> (and `procurement` as agreed) in **both** files. The API tests read the same map, so
+> they pass either way.
+
+| | admin | hr | it |
+|---|---|---|---|
+| Overview, Renewals, Reminder log, HR, Administrative, Procurement | ✓ | ✓ (temporary, see above) | |
+| User accounts, audit log | | | ✓ |
+
+IT can't deactivate, delete, or change the role of its own account. Nobody can remove the
+last active IT account.
+
+Reminder emails go to every active admin and HR account. They cover employee and company
+certificates, equipment inspections, and work passes, and are sent at 30, 14, and 7 days
+before expiry and on expiry. Equipment and work passes are renewed by updating their date;
+the reminder log is keyed by expiry date, so a renewal starts a fresh round of reminders.
+
+### Reports
+
+Every table has row checkboxes and a **Download** button. It produces an Excel (`.xlsx`)
+file of the ticked rows, or of everything currently shown (after filters) when nothing is
+ticked. Workbooks are built in the browser (`frontend/src/lib/report.ts`, using
+`write-excel-file`, loaded only when someone downloads). On **Projects & sites**, the
+download is a project report with one sheet each for the projects, their workers,
+the workers' certificates, equipment / machines, and procurement.
+
+## API
+
+All responses are JSON. Errors are always `{ "error": string, "details"?: [...] }`.
+
+| Method | Path | Who | Notes |
+|---|---|---|---|
+| POST | `/api/auth/login` | admin, hr | `{ email, password }` → user, sets cookie |
+| POST | `/api/auth/it-login` | it | same, for the IT portal |
+| POST | `/api/auth/logout` | anyone | 204 |
+| GET | `/api/auth/me` | signed in | current user, 401 if signed out/deactivated |
+| GET/POST | `/api/users` | it | |
+| PATCH/DELETE | `/api/users/:id` | it | PATCH: name, email, role |
+| POST | `/api/users/:id/activate`, `/deactivate`, `/reset-password` | it | reset: `{ password }` |
+| GET | `/api/audit-logs` | it | `?q=&action=<prefix>&limit=&offset=` → `{ entries, total }` |
+| GET/POST | `/api/procurement` | procurement dept | `?category=architectural\|structural\|mechanical\|electrical`; items include `total`, `late` |
+| PATCH/DELETE | `/api/procurement/:id` | procurement dept | status → `delivered` records today's date if none given |
+| GET | `/api/procurement/summary` | procurement dept | `{ open, late, openValue }` for the Overview |
+| GET/POST | `/api/employees` | HR dept | `?type=office_staff\|worker`; includes site + work pass |
+| PATCH/DELETE | `/api/employees/:id` | HR dept | delete cascades to certificate records |
+| GET/POST | `/api/employee-certificates` | HR dept | `?employeeType=`; POST is multipart (`file` optional) |
+| DELETE | `/api/employee-certificates/:id` | HR dept | |
+| GET | `/api/employee-certificates/:id/file` | HR dept | download the uploaded file |
+| GET | `/api/certification-types` | admin, hr | |
+| POST/PATCH/DELETE | `/api/certification-types[/:id]` | Administrative dept | delete cascades to certificate records |
+| GET/POST, DELETE | `/api/company-certificates[/:id]` | Administrative dept | POST is multipart |
+| GET | `/api/company-certificates/:id/file` | Administrative dept | |
+| GET | `/api/projects` | admin, hr | with headcount, non-compliant workers, equipment counts |
+| POST/PATCH/DELETE | `/api/projects[/:id]` | Administrative dept | delete unassigns employees/equipment |
+| GET/POST, PATCH/DELETE | `/api/equipment[/:id]` | Administrative dept | POST/PATCH multipart (inspection certificate `file`) |
+| GET | `/api/equipment/:id/file` | Administrative dept | |
+| GET | `/api/compliance/summary` | admin, hr | Overview data, scoped by role |
+| GET | `/api/compliance/items` | admin, hr | `?within=<days>&kinds=a,b`; scoped by role |
+| GET | `/api/notifications/log` | admin, hr | reminders sent, scoped by role |
+| GET | `/api/health` | anyone | liveness check |
+
+Create returns 201, delete returns 204, and an unknown id returns 404. A certificate's
+`expiryDate` and `status` are computed on the server and never accepted from the client.
+
+## Database
+
+Every schema change goes through Drizzle migrations in `backend/src/db/migrations`.
+Edit `backend/src/db/schema/*`, run `npm run db:generate`, review the SQL, and commit it.
+Containers apply pending migrations on start. Never change the production schema by hand.

@@ -1,0 +1,154 @@
+import { useState, useTransition } from "react";
+import { Link } from "react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { errorMessage } from "@/lib/api";
+import { complianceKey } from "@/features/compliance/api";
+import {
+  employeesKey,
+  updateWorkPass,
+  WORK_PASS_LABELS,
+  type Employee,
+  type WorkPassType,
+} from "../api";
+
+const empty = {
+  employeeId: "",
+  workPassType: "" as WorkPassType | "",
+  workPassNumber: "",
+  workPassExpiry: "",
+};
+
+/** Add a work pass to a specific employee, or renew one (picking the employee loads their current pass). */
+export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
+  const queryClient = useQueryClient();
+  const [isPending, startTransition] = useTransition();
+  const [form, setForm] = useState(empty);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  function pickEmployee(employeeId: string) {
+    const e = employees.find((x) => String(x.id) === employeeId);
+    setForm({
+      employeeId,
+      workPassType: e?.workPassType ?? "",
+      workPassNumber: e?.workPassNumber ?? "",
+      workPassExpiry: e?.workPassExpiry ?? "",
+    });
+    setNotice(null);
+  }
+
+  function handleSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    setError(null);
+    setNotice(null);
+    const { employeeId, ...pass } = form;
+    const name = employees.find((x) => String(x.id) === employeeId)?.name;
+    startTransition(async () => {
+      try {
+        await updateWorkPass(Number(employeeId), pass);
+        setForm(empty);
+        setNotice(`Work pass saved for ${name}.`);
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: employeesKey }),
+          queryClient.invalidateQueries({ queryKey: complianceKey }),
+        ]);
+      } catch (err) {
+        setError(errorMessage(err));
+      }
+    });
+  }
+
+  return (
+    <Card className="mt-6">
+      <CardHeader>
+        <CardTitle>Record a work pass</CardTitle>
+        <CardDescription>
+          Choose the employee, then enter their Work Permit / S Pass / EP details. To renew, choose
+          the employee and change the expiry date.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        {employees.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No employees yet —{" "}
+            <Link to="/hr/employees" className="font-semibold text-primary hover:underline">
+              add employees
+            </Link>{" "}
+            first.
+          </p>
+        ) : (
+          <form onSubmit={handleSubmit} className="flex flex-wrap items-end gap-3">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="wp-employee">Employee</Label>
+              <Select value={form.employeeId} onValueChange={pickEmployee}>
+                <SelectTrigger id="wp-employee" className="w-[220px]">
+                  <SelectValue placeholder="Select employee" />
+                </SelectTrigger>
+                <SelectContent>
+                  {employees.map((e) => (
+                    <SelectItem key={e.id} value={String(e.id)}>
+                      {e.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="wp-type">Pass type</Label>
+              <Select
+                value={form.workPassType}
+                onValueChange={(v) => setForm({ ...form, workPassType: v as WorkPassType })}
+              >
+                <SelectTrigger id="wp-type" className="w-[180px]">
+                  <SelectValue placeholder="Select pass type" />
+                </SelectTrigger>
+                <SelectContent>
+                  {Object.entries(WORK_PASS_LABELS).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="wp-number">Pass no.</Label>
+              <Input
+                id="wp-number"
+                className="w-[150px]"
+                value={form.workPassNumber}
+                onChange={(e) => setForm({ ...form, workPassNumber: e.target.value })}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="wp-expiry">Expiry date</Label>
+              <Input
+                id="wp-expiry"
+                type="date"
+                required
+                value={form.workPassExpiry}
+                onChange={(e) => setForm({ ...form, workPassExpiry: e.target.value })}
+              />
+            </div>
+            <Button type="submit" disabled={isPending || !form.employeeId || !form.workPassType}>
+              Save work pass
+            </Button>
+          </form>
+        )}
+        {notice && <p className="text-sm text-success">{notice}</p>}
+        {error && <p className="text-sm text-destructive">{error}</p>}
+      </CardContent>
+    </Card>
+  );
+}

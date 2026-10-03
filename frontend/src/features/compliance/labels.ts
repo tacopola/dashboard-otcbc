@@ -1,0 +1,43 @@
+import type { ComplianceItem, ComplianceKind, Department } from "./api";
+
+export const KIND_LABELS: Record<ComplianceKind, string> = {
+  employee_certificate: "Employee certificate",
+  company_certificate: "Company certificate",
+  equipment_inspection: "Equipment / machine inspection",
+  work_pass: "Work pass",
+};
+
+export const KIND_PLURALS: Record<ComplianceKind, string> = {
+  employee_certificate: "Employee certificates",
+  company_certificate: "Company certificates",
+  equipment_inspection: "Equipment / machine inspections",
+  work_pass: "Work passes",
+};
+
+export const DEPARTMENT_LABELS: Record<Department, string> = {
+  hr: "HR",
+  administrative: "Administrative",
+};
+
+/** Where to go to act on an item. */
+export function pageFor(item: Pick<ComplianceItem, "kind" | "employeeType">): string {
+  switch (item.kind) {
+    case "employee_certificate":
+      return item.employeeType === "office_staff"
+        ? "/hr/office-staff-certificates"
+        : "/hr/worker-certificates";
+    case "work_pass":
+      return "/hr/work-passes";
+    case "company_certificate":
+      return "/administrative/company-certificates";
+    case "equipment_inspection":
+      return "/administrative/equipment";
+  }
+}
+
+export const KIND_DEPARTMENT: Record<ComplianceKind, Department> = {
+  employee_certificate: "hr",
+  work_pass: "hr",
+  company_certificate: "administrative",
+  equipment_inspection: "administrative",
+};
