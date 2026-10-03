@@ -16,14 +16,15 @@ services:
       timeout: 5s
       retries: 10
 
-  app:
+  backend:
     build:
-      context: .
+      context: ./backend
     restart: unless-stopped
     env_file:
-      - .env
+      - ./backend/.env
     environment:
       DATABASE_URL: postgres://${POSTGRES_USER:-certtracker}:${POSTGRES_PASSWORD:-certtracker}@postgres:5432/${POSTGRES_DB:-certtracker}
+      UPLOADS_DIR: /app/uploads
     depends_on:
       postgres:
         condition: service_healthy
@@ -32,18 +33,19 @@ services:
     expose:
       - "3000"
 
-  nginx:
-    image: nginx:1.27-alpine
+  # nginx: serves the built React app and proxies /api to the backend.
+  frontend:
+    build:
+      context: ./frontend
     restart: unless-stopped
     ports:
       - "80:80"
       - "443:443"
-    volumes:
-      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
-      # mount certbot/ssl certs here in production, e.g.:
-      # - ./nginx/certs:/etc/nginx/certs:ro
+    # mount certbot/ssl certs here in production, e.g.:
+    # volumes:
+    #   - ./certs:/etc/nginx/certs:ro
     depends_on:
-      - app
+      - backend
 
 volumes:
   pgdata:

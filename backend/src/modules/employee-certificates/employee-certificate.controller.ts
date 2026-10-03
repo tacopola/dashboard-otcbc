@@ -1,0 +1,30 @@
+import type { Request, Response } from "express";
+import { idParamsSchema } from "../../lib/validation";
+import {
+  createEmployeeCertificateSchema,
+  listEmployeeCertificatesQuerySchema,
+} from "./employee-certificate.schema";
+import * as employeeCertificateService from "./employee-certificate.service";
+
+export async function list(req: Request, res: Response) {
+  const query = listEmployeeCertificatesQuerySchema.parse(req.query);
+  res.json(await employeeCertificateService.list(query));
+}
+
+export async function create(req: Request, res: Response) {
+  const input = createEmployeeCertificateSchema.parse(req.body);
+  const file = req.file && { originalName: req.file.originalname, buffer: req.file.buffer };
+  res.status(201).json(await employeeCertificateService.create(input, file));
+}
+
+export async function remove(req: Request, res: Response) {
+  const { id } = idParamsSchema.parse(req.params);
+  await employeeCertificateService.remove(id);
+  res.status(204).end();
+}
+
+export async function downloadFile(req: Request, res: Response) {
+  const { id } = idParamsSchema.parse(req.params);
+  const { data, contentType } = await employeeCertificateService.getFile(id);
+  res.type(contentType).send(data);
+}
