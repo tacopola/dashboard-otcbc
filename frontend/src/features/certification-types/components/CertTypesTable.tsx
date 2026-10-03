@@ -209,7 +209,7 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
                   <Button size="sm" disabled={isPending} onClick={() => handleSaveEdit(ct.id)}>
                     Save
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                  <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>
                     Cancel
                   </Button>
                 </TableCell>
@@ -221,13 +221,12 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
                 <TableCell className="text-muted-foreground">{ct.issuingBody ?? "—"}</TableCell>
                 <TableCell className="text-muted-foreground">{ct.validityMonths} months</TableCell>
                 <TableCell className="space-x-2 text-right">
-                  <Button size="sm" variant="ghost" onClick={() => startEdit(ct)}>
+                  <Button size="sm" variant="soft" onClick={() => startEdit(ct)}>
                     Edit
                   </Button>
                   <Button
                     size="sm"
-                    variant="ghost"
-                    className="text-destructive"
+                    variant="soft-destructive"
                     disabled={isPending}
                     onClick={() => handleDelete(ct.id)}
                   >

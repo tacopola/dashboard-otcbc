@@ -27,8 +27,7 @@ import { useRowSelection } from "@/lib/useRowSelection";
 import { errorMessage } from "@/lib/api";
 import { employeeCertificatesKey } from "@/features/employee-certificates/api";
 import { complianceKey } from "@/features/compliance/api";
-import { projectsKey, type Project } from "@/features/projects/api";
-import { ProjectSelect } from "@/features/projects/components/ProjectSelect";
+import { projectsKey } from "@/features/projects/api";
 import {
   createEmployee,
   updateEmployee,
@@ -49,16 +48,10 @@ const emptyForm = {
   department: "",
   email: "",
   employeeType: "worker" as EmployeeType,
-  projectId: "",
 };
 
-export function EmployeesTable({
-  employees,
-  projects,
-}: {
-  employees: Employee[];
-  projects: Project[];
-}) {
+// Sites are assigned from Administrative → Projects & sites, not here.
+export function EmployeesTable({ employees }: { employees: Employee[] }) {
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
@@ -84,11 +77,6 @@ export function EmployeesTable({
         { header: "Type", value: (e) => typeLabels[e.employeeType] },
         { header: "Department", value: (e) => e.department },
         { header: "Email", value: (e) => e.email, width: 26 },
-        {
-          header: "Site",
-          value: (e) => (e.project ? `${e.project.code} — ${e.project.name}` : null),
-          width: 28,
-        },
         {
           header: "Work pass",
           value: (e) => (e.workPassType ? WORK_PASS_LABELS[e.workPassType] : "None"),
@@ -135,7 +123,6 @@ export function EmployeesTable({
       department: emp.department ?? "",
       email: emp.email ?? "",
       employeeType: emp.employeeType,
-      projectId: emp.projectId ? String(emp.projectId) : "",
     });
   }
 
@@ -233,15 +220,6 @@ export function EmployeesTable({
               onChange={(e) => setForm({ ...form, email: e.target.value })}
             />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="emp-site">Site</Label>
-            <ProjectSelect
-              id="emp-site"
-              projects={projects}
-              value={form.projectId}
-              onChange={(projectId) => setForm({ ...form, projectId })}
-            />
-          </div>
           <Button type="submit" disabled={isPending}>
             Add employee
           </Button>
@@ -255,14 +233,13 @@ export function EmployeesTable({
               <TableHead>Type</TableHead>
               <TableHead>Department</TableHead>
               <TableHead>Email</TableHead>
-              <TableHead>Site</TableHead>
               <TableHead className="text-right">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 && (
               <TableRow>
-                <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
+                <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
                   {employees.length === 0 ? "No employees yet." : "No employees match your search."}
                 </TableCell>
               </TableRow>
@@ -306,19 +283,11 @@ export function EmployeesTable({
                       onChange={(e) => setEditForm({ ...editForm, email: e.target.value })}
                     />
                   </TableCell>
-                  <TableCell>
-                    <ProjectSelect
-                      projects={projects}
-                      value={editForm.projectId}
-                      onChange={(projectId) => setEditForm({ ...editForm, projectId })}
-                      className="w-[160px]"
-                    />
-                  </TableCell>
                   <TableCell className="space-x-2 text-right">
                     <Button size="sm" disabled={isPending} onClick={() => handleSaveEdit(emp.id)}>
                       Save
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                    <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>
                       Cancel
                     </Button>
                   </TableCell>
@@ -332,17 +301,13 @@ export function EmployeesTable({
                   </TableCell>
                   <TableCell className="text-muted-foreground">{emp.department ?? "—"}</TableCell>
                   <TableCell className="text-muted-foreground">{emp.email ?? "—"}</TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {emp.project ? emp.project.code : "—"}
-                  </TableCell>
                   <TableCell className="space-x-2 text-right">
-                    <Button size="sm" variant="ghost" onClick={() => startEdit(emp)}>
+                    <Button size="sm" variant="soft" onClick={() => startEdit(emp)}>
                       Edit
                     </Button>
                     <Button
                       size="sm"
-                      variant="ghost"
-                      className="text-destructive"
+                      variant="soft-destructive"
                       disabled={isPending}
                       onClick={() => handleDelete(emp.id)}
                     >

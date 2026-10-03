@@ -212,7 +212,7 @@ export function ProjectsTable({
             {editingId ? "Save changes" : "Add project"}
           </Button>
           {editingId && (
-            <Button type="button" variant="ghost" onClick={cancelEdit}>
+            <Button type="button" variant="outline" onClick={cancelEdit}>
               Cancel
             </Button>
           )}
@@ -278,18 +278,17 @@ export function ProjectsTable({
                   <TableCell className="space-x-2 whitespace-nowrap text-right">
                     <Button
                       size="sm"
-                      variant={workersOpenId === p.id ? "secondary" : "ghost"}
+                      variant={workersOpenId === p.id ? "default" : "soft"}
                       onClick={() => setWorkersOpenId(workersOpenId === p.id ? null : p.id)}
                     >
                       Workers
                     </Button>
-                    <Button size="sm" variant="ghost" onClick={() => startEdit(p)}>
+                    <Button size="sm" variant="soft" onClick={() => startEdit(p)}>
                       Edit
                     </Button>
                     <Button
                       size="sm"
-                      variant="ghost"
-                      className="text-destructive"
+                      variant="soft-destructive"
                       disabled={isPending}
                       onClick={() => handleDelete(p)}
                     >
