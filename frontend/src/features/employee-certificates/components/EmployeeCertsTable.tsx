@@ -120,7 +120,6 @@ export function EmployeeCertsTable({
       sheet("Employees", people, [
         { header: "Employee", value: (e) => e.name, width: 24 },
         { header: "Department", value: (e) => e.department },
-        { header: "Site", value: (e) => e.project?.code },
         { header: "Certificates", value: (e) => certs.filter((c) => c.employeeId === e.id).length },
         {
           header: "Overall status",
@@ -305,8 +304,7 @@ export function EmployeeCertsTable({
                         <Button
                           type="button"
                           size="sm"
-                          variant="ghost"
-                          className="text-destructive"
+                          variant="soft-destructive"
                           onClick={() => removeEntryRow(i)}
                         >
                           Remove
@@ -467,8 +465,7 @@ export function EmployeeCertsTable({
                                     <TableCell className="text-right">
                                       <Button
                                         size="sm"
-                                        variant="ghost"
-                                        className="text-destructive"
+                                        variant="soft-destructive"
                                         disabled={isPending}
                                         onClick={(e) => {
                                           e.stopPropagation();

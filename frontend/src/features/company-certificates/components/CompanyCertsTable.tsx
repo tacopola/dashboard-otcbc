@@ -297,8 +297,7 @@ export function CompanyCertsTable({
                     <TableCell className="text-right">
                       <Button
                         size="sm"
-                        variant="ghost"
-                        className="text-destructive"
+                        variant="soft-destructive"
                         disabled={isPending}
                         onClick={() => handleDelete(r.id)}
                       >

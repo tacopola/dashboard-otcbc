@@ -18,7 +18,10 @@ export interface CertTypeInput {
 export const certTypesKey = ["certification-types"] as const;
 
 export function useCertTypes() {
-  return useQuery({ queryKey: certTypesKey, queryFn: () => api<CertType[]>("/certification-types") });
+  return useQuery({
+    queryKey: certTypesKey,
+    queryFn: () => api<CertType[]>("/certification-types"),
+  });
 }
 
 export function createCertType(input: CertTypeInput) {

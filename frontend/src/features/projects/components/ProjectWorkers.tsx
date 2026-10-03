@@ -92,8 +92,7 @@ export function ProjectWorkers({
                 {e.workPassStatus && <StatusBadge status={e.workPassStatus} />}
                 <Button
                   size="sm"
-                  variant="ghost"
-                  className="text-destructive"
+                  variant="soft-destructive"
                   disabled={isPending}
                   onClick={() => run(() => assignToProject(e.id, null))}
                 >

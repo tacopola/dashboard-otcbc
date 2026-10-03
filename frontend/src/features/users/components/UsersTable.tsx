@@ -337,7 +337,7 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
                         >
                           Save
                         </Button>
-                        <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                        <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>
                           Cancel
                         </Button>
                       </TableCell>
@@ -393,22 +393,22 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
                           >
                             Set password
                           </Button>
-                          <Button size="sm" variant="ghost" onClick={() => setResettingId(null)}>
+                          <Button size="sm" variant="outline" onClick={() => setResettingId(null)}>
                             Cancel
                           </Button>
                         </div>
                       ) : (
-                        <div className="space-x-1">
-                          <Button size="sm" variant="ghost" onClick={() => startEdit(u)}>
+                        <div className="space-x-2">
+                          <Button size="sm" variant="soft" onClick={() => startEdit(u)}>
                             Edit
                           </Button>
-                          <Button size="sm" variant="ghost" onClick={() => startReset(u)}>
+                          <Button size="sm" variant="soft" onClick={() => startReset(u)}>
                             Reset password
                           </Button>
                           {!isMe && (
                             <Button
                               size="sm"
-                              variant="ghost"
+                              variant={u.active ? "soft-destructive" : "soft"}
                               disabled={isPending}
                               onClick={() => run(() => setUserActive(u.id, !u.active))}
                             >
@@ -418,8 +418,7 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
                           {!isMe && (
                             <Button
                               size="sm"
-                              variant="ghost"
-                              className="text-destructive"
+                              variant="soft-destructive"
                               disabled={isPending}
                               onClick={() => {
                                 if (

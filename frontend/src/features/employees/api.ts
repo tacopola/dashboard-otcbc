@@ -33,8 +33,6 @@ export interface EmployeeInput {
   /** Blank clears the field. */
   email: string;
   employeeType: EmployeeType;
-  /** Site the employee is deployed to; "" = none. */
-  projectId: string;
 }
 
 export interface WorkPassInput {

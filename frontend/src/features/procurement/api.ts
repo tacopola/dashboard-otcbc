@@ -102,7 +102,10 @@ export function deleteProcurementItem(id: number) {
 }
 
 // en-SG's currency format prints a bare "$"; spell out S$ to avoid ambiguity.
-const amount = new Intl.NumberFormat("en-SG", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const amount = new Intl.NumberFormat("en-SG", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 
 export function formatMoney(value: number | null): string {
   return value === null ? "—" : `S$${amount.format(value)}`;

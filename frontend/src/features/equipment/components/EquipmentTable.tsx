@@ -288,7 +288,7 @@ export function EquipmentTable({
               {editingId ? "Save changes" : "Add equipment / machine"}
             </Button>
             {editingId && (
-              <Button type="button" variant="ghost" onClick={resetForm}>
+              <Button type="button" variant="outline" onClick={resetForm}>
                 Cancel
               </Button>
             )}
@@ -382,13 +382,12 @@ export function EquipmentTable({
                     <StatusBadge status={e.status} />
                   </TableCell>
                   <TableCell className="space-x-2 text-right">
-                    <Button size="sm" variant="ghost" onClick={() => startEdit(e)}>
+                    <Button size="sm" variant="soft" onClick={() => startEdit(e)}>
                       Edit
                     </Button>
                     <Button
                       size="sm"
-                      variant="ghost"
-                      className="text-destructive"
+                      variant="soft-destructive"
                       disabled={isPending}
                       onClick={() => handleDelete(e)}
                     >

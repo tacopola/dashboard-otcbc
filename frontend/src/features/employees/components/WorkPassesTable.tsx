@@ -83,7 +83,6 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
       sheet("Work passes", rows, [
         { header: "Employee", value: (e) => e.name, width: 24 },
         { header: "Type", value: (e) => (e.employeeType === "worker" ? "Worker" : "Office staff") },
-        { header: "Site", value: (e) => e.project?.code },
         {
           header: "Pass type",
           value: (e) => (e.workPassType ? WORK_PASS_LABELS[e.workPassType] : "None (citizen/PR)"),
@@ -187,7 +186,6 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
               <TableRow>
                 <SelectAllHead selection={selection} />
                 <TableHead>Employee</TableHead>
-                <TableHead>Site</TableHead>
                 <TableHead>Pass type</TableHead>
                 <TableHead>Pass no.</TableHead>
                 <TableHead>Expires</TableHead>
@@ -198,7 +196,7 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
             <TableBody>
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
                     No employees match this filter.
                   </TableCell>
                 </TableRow>
@@ -208,9 +206,6 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                   <TableRow key={e.id}>
                     <TableCell />
                     <TableCell className="font-medium text-foreground">{e.name}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {e.project?.code ?? "—"}
-                    </TableCell>
                     <TableCell>
                       <Select
                         value={form.workPassType || NO_PASS}
@@ -257,7 +252,7 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                       <Button size="sm" disabled={isPending} onClick={() => handleSave(e.id)}>
                         Save
                       </Button>
-                      <Button size="sm" variant="ghost" onClick={() => setEditingId(null)}>
+                      <Button size="sm" variant="outline" onClick={() => setEditingId(null)}>
                         Cancel
                       </Button>
                     </TableCell>
@@ -266,9 +261,6 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                   <TableRow key={e.id}>
                     <SelectRowCell selection={selection} rowKey={e.id} label={e.name} />
                     <TableCell className="font-medium text-foreground">{e.name}</TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {e.project?.code ?? "—"}
-                    </TableCell>
                     <TableCell className="text-muted-foreground">
                       {e.workPassType ? WORK_PASS_LABELS[e.workPassType] : "None"}
                     </TableCell>
@@ -282,7 +274,7 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                       {e.workPassStatus ? <StatusBadge status={e.workPassStatus} /> : "—"}
                     </TableCell>
                     <TableCell className="text-right">
-                      <Button size="sm" variant="ghost" onClick={() => startEdit(e)}>
+                      <Button size="sm" variant="soft" onClick={() => startEdit(e)}>
                         Edit
                       </Button>
                     </TableCell>

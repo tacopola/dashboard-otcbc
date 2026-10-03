@@ -335,7 +335,7 @@ export function ProcurementTable({
               {editingId ? "Save changes" : "Add request"}
             </Button>
             {editingId && (
-              <Button type="button" variant="ghost" onClick={resetForm}>
+              <Button type="button" variant="outline" onClick={resetForm}>
                 Cancel
               </Button>
             )}
@@ -433,13 +433,12 @@ export function ProcurementTable({
                     <Badge variant={statusVariant[i.status]}>{STATUS_LABELS[i.status]}</Badge>
                   </TableCell>
                   <TableCell className="space-x-2 whitespace-nowrap text-right">
-                    <Button size="sm" variant="ghost" onClick={() => startEdit(i)}>
+                    <Button size="sm" variant="soft" onClick={() => startEdit(i)}>
                       Edit
                     </Button>
                     <Button
                       size="sm"
-                      variant="ghost"
-                      className="text-destructive"
+                      variant="soft-destructive"
                       disabled={isPending}
                       onClick={() => {
                         if (window.confirm(`Delete "${i.description}"?`))
