@@ -43,11 +43,12 @@ function item(
 
 async function loadItems(kinds: ComplianceKind[]): Promise<ComplianceItem[]> {
   const want = new Set(kinds);
-  const [employeeCerts, companyCerts, equipmentRows, workPasses] = await Promise.all([
+  const [employeeCerts, companyCerts, equipmentRows, workPasses, passports] = await Promise.all([
     want.has("employee_certificate") ? complianceRepository.employeeCertificates() : [],
     want.has("company_certificate") ? complianceRepository.companyCertificatesWithType() : [],
     want.has("equipment_inspection") ? complianceRepository.equipmentInspections() : [],
     want.has("work_pass") ? complianceRepository.workPasses() : [],
+    want.has("passport") ? complianceRepository.passports() : [],
   ]);
 
   return [
@@ -85,6 +86,16 @@ async function loadItems(kinds: ComplianceKind[]): Promise<ComplianceItem[]> {
       item("work_pass", {
         id: r.id,
         title: r.workPassType ? WORK_PASS_LABELS[r.workPassType] : "Work pass",
+        holder: r.holder,
+        projectName: r.projectName,
+        employeeType: r.employeeType,
+        expiryDate: r.expiryDate!,
+      })
+    ),
+    ...passports.map((r) =>
+      item("passport", {
+        id: r.id,
+        title: "Passport",
         holder: r.holder,
         projectName: r.projectName,
         employeeType: r.employeeType,

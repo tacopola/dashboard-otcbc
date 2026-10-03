@@ -10,6 +10,7 @@ router.use(requireDepartment("administrative"));
 router.get("/", equipmentController.list);
 router.get("/:id/file", equipmentController.downloadFile);
 router.post("/", singleFileUpload, equipmentController.create);
+router.post("/import", equipmentController.importMany);
 router.patch("/:id", singleFileUpload, equipmentController.update);
 router.delete("/:id", equipmentController.remove);
 

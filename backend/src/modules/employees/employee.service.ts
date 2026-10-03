@@ -1,17 +1,30 @@
 import { computeStatus } from "../../lib/cert-expiry";
 import { BadRequestError, NotFoundError } from "../../lib/errors";
+import { rowErrors, sheetRow } from "../../lib/import";
 import type { Actor } from "../../lib/session";
 import * as auditService from "../audit/audit.service";
 import * as projectRepository from "../projects/project.repository";
 import * as employeeRepository from "./employee.repository";
 import type { CreateEmployeeInput, EmployeeType, UpdateEmployeeInput } from "./employee.schema";
 
-export async function list(filter: { type?: EmployeeType }) {
-  const rows = await employeeRepository.list(filter);
-  return rows.map((e) => ({
+function withStatuses<T extends { workPassExpiry: string | null; passportExpiry: string | null }>(
+  e: T
+) {
+  return {
     ...e,
     workPassStatus: e.workPassExpiry ? computeStatus(e.workPassExpiry) : null,
-  }));
+    passportStatus: e.passportExpiry ? computeStatus(e.passportExpiry) : null,
+  };
+}
+
+export async function list(filter: { type?: EmployeeType }) {
+  return (await employeeRepository.list(filter)).map(withStatuses);
+}
+
+export async function getById(id: number) {
+  const employee = await employeeRepository.findWithProject(id);
+  if (!employee) throw new NotFoundError("Employee not found");
+  return withStatuses(employee);
 }
 
 async function assertValid(values: {
@@ -80,4 +93,28 @@ export async function remove(actor: Actor, id: number) {
     entityId: id,
     summary: `Deleted employee ${existing.name} and their certificate records`,
   });
+}
+
+/** Bulk create from a spreadsheet. Names must be unique so certificates can be matched to them. */
+export async function importMany(actor: Actor, rows: CreateEmployeeInput[]) {
+  const taken = new Set((await employeeRepository.list()).map((e) => e.name.trim().toLowerCase()));
+  const errors: string[] = [];
+  rows.forEach((row, i) => {
+    const key = row.name.toLowerCase();
+    if (taken.has(key))
+      errors.push(`Row ${sheetRow(i)}: an employee named "${row.name}" already exists`);
+    taken.add(key);
+    if (row.workPassExpiry && !row.workPassType) {
+      errors.push(`Row ${sheetRow(i)}: work pass expiry given without a pass type`);
+    }
+  });
+  if (errors.length) throw rowErrors(errors);
+
+  const created = await employeeRepository.createMany(rows.map(withoutLocalPassDetails));
+  await auditService.record(actor, {
+    action: "employee.import",
+    entityType: "employee",
+    summary: `Imported ${created.length} employees from a spreadsheet`,
+  });
+  return { imported: created.length };
 }

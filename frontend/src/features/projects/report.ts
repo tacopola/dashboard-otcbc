@@ -85,6 +85,7 @@ export async function downloadProjectReport(projects: Project[], role: Role) {
         header: "Pass status",
         value: (e) => (e.workPassStatus ? statusLabel(e.workPassStatus) : ""),
       },
+      { header: "Passport expiry", value: (e) => e.passportExpiry, width: 16 },
       {
         header: "Certificates",
         value: (e) => workerCerts.filter((c) => c.employeeId === e.id).length,

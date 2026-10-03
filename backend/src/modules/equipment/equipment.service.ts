@@ -1,11 +1,16 @@
 import { computeStatus } from "../../lib/cert-expiry";
 import { BadRequestError, NotFoundError } from "../../lib/errors";
+import { rowErrors, sheetRow } from "../../lib/import";
 import type { Actor } from "../../lib/session";
 import { readUploadedFile, saveUploadedFile, type UploadedFile } from "../../lib/uploads";
 import * as auditService from "../audit/audit.service";
 import * as projectRepository from "../projects/project.repository";
 import * as equipmentRepository from "./equipment.repository";
-import type { CreateEquipmentInput, UpdateEquipmentInput } from "./equipment.schema";
+import type {
+  CreateEquipmentInput,
+  ImportEquipmentRow,
+  UpdateEquipmentInput,
+} from "./equipment.schema";
 
 export async function list() {
   const rows = await equipmentRepository.listWithProject();
@@ -87,4 +92,29 @@ export async function getFile(id: number) {
   const file = item?.inspectionFileUrl ? await readUploadedFile(item.inspectionFileUrl) : null;
   if (!file) throw new NotFoundError("File not found");
   return file;
+}
+
+/** Bulk create from a spreadsheet; the site is matched by project code. */
+export async function importMany(actor: Actor, rows: ImportEquipmentRow[]) {
+  const projectIdByCode = new Map(
+    (await projectRepository.listCodes()).map((p) => [p.code.toLowerCase(), p.id])
+  );
+  const errors: string[] = [];
+  const values = rows.map(({ site, ...row }, i) => {
+    const projectId = site ? projectIdByCode.get(site.toLowerCase()) : null;
+    if (site && !projectId) errors.push(`Row ${sheetRow(i)}: no project with code "${site}"`);
+    if (row.lastInspectionDate && row.nextInspectionDate < row.lastInspectionDate) {
+      errors.push(`Row ${sheetRow(i)}: next inspection is before the last inspection`);
+    }
+    return { ...row, projectId: projectId ?? null };
+  });
+  if (errors.length) throw rowErrors(errors);
+
+  const created = await equipmentRepository.createMany(values);
+  await auditService.record(actor, {
+    action: "equipment.import",
+    entityType: "equipment",
+    summary: `Imported ${created.length} equipment / machines from a spreadsheet`,
+  });
+  return { imported: created.length };
 }

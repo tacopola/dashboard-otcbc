@@ -10,6 +10,7 @@
  */
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
+import { Secret, TOTP } from "otpauth";
 import request from "supertest";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
@@ -44,9 +45,25 @@ describe.skipIf(!enabled)("API", async () => {
   let hr: Agent;
   let itAgent: Agent;
 
-  async function signIn(email: string, path = "/api/auth/login") {
+  async function signIn(email: string) {
     const agent = request.agent(app);
-    await agent.post(path).send({ email, password }).expect(200);
+    await agent.post("/api/auth/login").send({ email, password }).expect(200);
+    return agent;
+  }
+
+  // IT signs in with a password, then a code from the authenticator app.
+  const totpSecrets = new Map<string, string>();
+  const codeFor = (email: string) =>
+    new TOTP({ secret: Secret.fromBase32(totpSecrets.get(email)!) }).generate();
+
+  async function signInIt(email: string) {
+    const agent = request.agent(app);
+    const res = await agent.post("/api/auth/it-login").send({ email, password }).expect(200);
+    if (res.body.step === "setup") totpSecrets.set(email, res.body.secret);
+    await agent
+      .post("/api/auth/it-login/verify")
+      .send({ code: codeFor(email) })
+      .expect(200);
     return agent;
   }
 
@@ -63,7 +80,7 @@ describe.skipIf(!enabled)("API", async () => {
     }
     admin = await signIn(emailFor("admin"));
     hr = await signIn(emailFor("hr"));
-    itAgent = await signIn(emailFor("it"), "/api/auth/it-login");
+    itAgent = await signInIt(emailFor("it"));
   });
 
   afterAll(async () => {
@@ -617,6 +634,201 @@ describe.skipIf(!enabled)("API", async () => {
       );
       await admin.delete(`/api/procurement/${itemId}`).expect(204);
       await admin.delete(`/api/procurement/${itemId}`).expect(404);
+    });
+  });
+
+  describe("IT two-factor sign-in", () => {
+    const email = `it2-${tag}@test.local`;
+
+    beforeAll(async () => {
+      const u = await userRepository.create({
+        name: "Second IT",
+        email,
+        role: "it",
+        passwordHash: await hashPassword(password),
+      });
+      created.users.push(u.id);
+    });
+
+    it("first sign-in enrols an authenticator; no session until the code is entered", async () => {
+      const agent = request.agent(app);
+      const res = await agent.post("/api/auth/it-login").send({ email, password }).expect(200);
+      expect(res.body.step).toBe("setup");
+      expect(res.body.qr).toMatch(/^data:image\/png;base64,/);
+      totpSecrets.set(email, res.body.secret);
+      await agent.get("/api/auth/me").expect(401);
+
+      await agent.post("/api/auth/it-login/verify").send({ code: "12345" }).expect(400);
+      const wrong = await agent.post("/api/auth/it-login/verify").send({ code: "000000" });
+      expect(wrong.status).toBe(401);
+      await agent
+        .post("/api/auth/it-login/verify")
+        .send({ code: codeFor(email) })
+        .expect(200);
+      expect((await agent.get("/api/auth/me").expect(200)).body.email).toBe(email);
+    });
+
+    it("later sign-ins only ask for the code (the secret is never sent again)", async () => {
+      const res = await request(app)
+        .post("/api/auth/it-login")
+        .send({ email, password })
+        .expect(200);
+      expect(res.body).toEqual({ step: "verify" });
+      await request(app)
+        .post("/api/auth/it-login/verify")
+        .send({ code: codeFor(email) })
+        .expect(401);
+    });
+
+    it("IT can reset another account's 2FA; it re-enrols at next sign-in", async () => {
+      const users = (await itAgent.get("/api/users").expect(200)).body as {
+        id: number;
+        email: string;
+        totpEnabled: boolean;
+      }[];
+      const target = users.find((u) => u.email === email)!;
+      expect(target.totpEnabled).toBe(true);
+      await itAgent.post(`/api/users/${target.id}/reset-2fa`).expect(204);
+      const res = await request(app)
+        .post("/api/auth/it-login")
+        .send({ email, password })
+        .expect(200);
+      expect(res.body.step).toBe("setup");
+      expect(res.body.secret).not.toBe(totpSecrets.get(email));
+    });
+  });
+
+  describe("employee profile & passports", () => {
+    let employeeId: number;
+
+    it("returns one employee with site and statuses", async () => {
+      const res = await hr
+        .post("/api/employees")
+        .send({
+          name: `Profile ${tag}`,
+          employeeType: "worker",
+          workPassType: "s_pass",
+          workPassExpiry: "2030-01-01",
+          passportExpiry: "2020-01-01",
+        })
+        .expect(201);
+      employeeId = res.body.id;
+      created.employees.push(employeeId);
+      const profile = (await hr.get(`/api/employees/${employeeId}`).expect(200)).body;
+      expect(profile).toMatchObject({
+        workPassStatus: "valid",
+        passportStatus: "expired",
+        project: null,
+      });
+      await hr.get("/api/employees/999999999").expect(404);
+      expect(
+        (await hr.get(`/api/employee-certificates?employeeId=${employeeId}`).expect(200)).body
+      ).toEqual([]);
+    });
+
+    it("passports appear in Renewals and get reminder emails", async () => {
+      const items = (await hr.get("/api/compliance/items?kinds=passport").expect(200)).body as {
+        id: number;
+        kind: string;
+      }[];
+      expect(items.some((i) => i.id === employeeId && i.kind === "passport")).toBe(true);
+
+      const { runExpiryNotificationScan } =
+        await import("../src/modules/notifications/notification.service");
+      const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
+      vi.stubGlobal("fetch", fetchMock);
+      try {
+        await runExpiryNotificationScan();
+        const subjects = fetchMock.mock.calls.map(
+          (c) => JSON.parse((c as unknown as [string, { body: string }])[1].body).subject as string
+        );
+        expect(subjects).toContain(`Action required: Profile ${tag}'s passport has expired`);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
+  describe("spreadsheet import", () => {
+    it("imports employees (incl. local and passport) all-or-nothing", async () => {
+      const rows = [
+        {
+          name: `Imp A ${tag}`,
+          employeeType: "worker",
+          workPassType: "work_permit",
+          workPassNumber: "WP9",
+          workPassExpiry: "2031-01-01",
+          passportExpiry: "2032-01-01",
+        },
+        { name: `Imp B ${tag}`, employeeType: "office_staff", workPassType: "local" },
+      ];
+      await hr.post("/api/employees/import").send({ rows }).expect(201);
+      const list = (await hr.get("/api/employees").expect(200)).body as {
+        id: number;
+        name: string;
+      }[];
+      for (const e of list.filter((e) => e.name.endsWith(tag) && e.name.startsWith("Imp"))) {
+        created.employees.push(e.id);
+      }
+      expect(list.filter((e) => e.name.startsWith("Imp") && e.name.endsWith(tag))).toHaveLength(2);
+
+      const dup = await hr
+        .post("/api/employees/import")
+        .send({ rows: [{ name: `Imp C ${tag}`, employeeType: "worker" }, rows[0]] });
+      expect(dup.status).toBe(400);
+      expect(dup.body.error).toMatch(/Nothing was imported\. Row 3: an employee named/);
+      expect(list.some((e) => e.name === `Imp C ${tag}`)).toBe(false);
+
+      const bad = await hr
+        .post("/api/employees/import")
+        .send({ rows: [{ name: "x", employeeType: "bogus" }] });
+      expect(bad.status).toBe(400);
+      expect(bad.body.details[0].path).toBe("rows.0.employeeType");
+    });
+
+    it("imports certificates by employee and certification name", async () => {
+      const res = await hr
+        .post("/api/employee-certificates/import")
+        .send({
+          rows: [
+            { employee: `imp a ${tag}`, certification: `Type ${tag}`, issueDate: "2026-02-01" },
+          ],
+        })
+        .expect(201);
+      expect(res.body.imported).toBe(1);
+      const unknown = await hr.post("/api/employee-certificates/import").send({
+        rows: [{ employee: "Nobody", certification: `Type ${tag}`, issueDate: "2026-02-01" }],
+      });
+      expect(unknown.body.error).toMatch(/Row 2: no employee named "Nobody"/);
+    });
+
+    it("imports equipment / machines with sites by project code", async () => {
+      const res = await admin
+        .post("/api/equipment/import")
+        .send({
+          rows: [
+            {
+              name: `Imp crane ${tag}`,
+              category: "lifting",
+              site: `P-${tag}`,
+              nextInspectionDate: "2027-01-01",
+            },
+          ],
+        })
+        .expect(201);
+      expect(res.body.imported).toBe(1);
+      const list = (await admin.get("/api/equipment").expect(200)).body as {
+        id: number;
+        name: string;
+        projectId: number;
+      }[];
+      const crane = list.find((e) => e.name === `Imp crane ${tag}`)!;
+      created.equipment.push(crane.id);
+      expect(crane.projectId).toBe(projectId);
+      const bad = await admin.post("/api/equipment/import").send({
+        rows: [{ name: "x", category: "lifting", site: "NOPE", nextInspectionDate: "2027-01-01" }],
+      });
+      expect(bad.body.error).toMatch(/no project with code "NOPE"/);
     });
   });
 

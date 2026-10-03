@@ -1,4 +1,5 @@
 import { useState, useTransition } from "react";
+import { EmployeeLink } from "@/components/shared/EmployeeLink";
 import { useQueryClient } from "@tanstack/react-query";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -83,7 +84,7 @@ export function ProjectWorkers({
           {onSite.map((e) => (
             <li key={e.id} className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
               <div className="min-w-0">
-                <span className="font-medium text-foreground">{e.name}</span>
+                <EmployeeLink id={e.id} name={e.name} />
                 <span className="ml-2 text-xs text-muted-foreground">
                   {TYPE_LABELS[e.employeeType]}
                 </span>

@@ -81,6 +81,15 @@ export function useProcurementItems(category: ProcurementCategory) {
   });
 }
 
+/** Every trade at once (calendar). */
+export function useAllProcurementItems(enabled = true) {
+  return useQuery({
+    queryKey: [...procurementKey, "all"],
+    queryFn: () => api<ProcurementItem[]>("/procurement"),
+    enabled,
+  });
+}
+
 export function useProcurementSummary(enabled = true) {
   return useQuery({
     queryKey: [...procurementKey, "summary"],

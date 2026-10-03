@@ -16,6 +16,11 @@ export async function findById(id: number) {
   return row;
 }
 
+/** One INSERT for all rows: either every row is created or none is. */
+export function createMany(values: NewEquipment[]) {
+  return db.insert(equipment).values(values).returning({ id: equipment.id });
+}
+
 export async function create(values: NewEquipment) {
   const [row] = await db.insert(equipment).values(values).returning();
   return row;

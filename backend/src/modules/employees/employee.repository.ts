@@ -13,9 +13,22 @@ export function list(filter: { type?: EmployeeType } = {}) {
   });
 }
 
+/** One employee with their site — for the profile page. */
+export function findWithProject(id: number) {
+  return db.query.employees.findFirst({
+    where: eq(employees.id, id),
+    with: { project: { columns: { id: true, code: true, name: true } } },
+  });
+}
+
 export async function findById(id: number) {
   const [row] = await db.select().from(employees).where(eq(employees.id, id));
   return row;
+}
+
+/** One INSERT for all rows: either every row is created or none is. */
+export function createMany(values: NewEmployee[]) {
+  return db.insert(employees).values(values).returning({ id: employees.id });
 }
 
 export async function create(values: NewEmployee) {

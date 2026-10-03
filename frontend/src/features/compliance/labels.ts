@@ -5,6 +5,7 @@ export const KIND_LABELS: Record<ComplianceKind, string> = {
   company_certificate: "Company certificate",
   equipment_inspection: "Equipment / machine inspection",
   work_pass: "Work pass",
+  passport: "Passport",
 };
 
 export const KIND_PLURALS: Record<ComplianceKind, string> = {
@@ -12,6 +13,7 @@ export const KIND_PLURALS: Record<ComplianceKind, string> = {
   company_certificate: "Company certificates",
   equipment_inspection: "Equipment / machine inspections",
   work_pass: "Work passes",
+  passport: "Passports",
 };
 
 export const DEPARTMENT_LABELS: Record<Department, string> = {
@@ -27,6 +29,7 @@ export function pageFor(item: Pick<ComplianceItem, "kind" | "employeeType">): st
         ? "/hr/office-staff-certificates"
         : "/hr/worker-certificates";
     case "work_pass":
+    case "passport":
       return "/hr/work-passes";
     case "company_certificate":
       return "/administrative/company-certificates";
@@ -38,6 +41,7 @@ export function pageFor(item: Pick<ComplianceItem, "kind" | "employeeType">): st
 export const KIND_DEPARTMENT: Record<ComplianceKind, Department> = {
   employee_certificate: "hr",
   work_pass: "hr",
+  passport: "hr",
   company_certificate: "administrative",
   equipment_inspection: "administrative",
 };

@@ -8,6 +8,7 @@ import {
   employees,
   equipment,
   equipmentNotificationLog,
+  passportNotificationLog,
   notificationLog,
   workPassNotificationLog,
 } from "../../db/schema";
@@ -112,6 +113,36 @@ export async function listSentForEquipment(ids: number[]) {
     .where(inArray(equipmentNotificationLog.equipmentId, ids));
 }
 
+export function listPassportsForScan() {
+  return db
+    .select({
+      id: employees.id,
+      expiryDate: sql<string>`${employees.passportExpiry}`,
+      holderName: employees.name,
+    })
+    .from(employees)
+    .where(isNotNull(employees.passportExpiry));
+}
+
+export async function listSentForPassports(ids: number[]) {
+  if (ids.length === 0) return [];
+  return db
+    .select({
+      id: passportNotificationLog.employeeId,
+      expiryDate: passportNotificationLog.expiryDate,
+      tier: passportNotificationLog.notificationType,
+    })
+    .from(passportNotificationLog)
+    .where(inArray(passportNotificationLog.employeeId, ids));
+}
+
+export async function logPassport(id: number, expiryDate: string, tier: NotificationTier) {
+  await db
+    .insert(passportNotificationLog)
+    .values({ employeeId: id, expiryDate, notificationType: tier })
+    .onConflictDoNothing();
+}
+
 export async function listSentForWorkPasses(ids: number[]) {
   if (ids.length === 0) return [];
   return db
@@ -151,7 +182,7 @@ export async function logWorkPass(id: number, expiryDate: string, tier: Notifica
 // --- Reminder history (for the Reminder log page) ------------------------------
 
 export async function listRecentlySent(limit: number) {
-  const [employeeCerts, companyCerts, equipmentRows, workPasses] = await Promise.all([
+  const [employeeCerts, companyCerts, equipmentRows, workPasses, passports] = await Promise.all([
     db
       .select({
         notifiedAt: notificationLog.notifiedAt,
@@ -211,6 +242,18 @@ export async function listRecentlySent(limit: number) {
       .innerJoin(employees, eq(workPassNotificationLog.employeeId, employees.id))
       .orderBy(desc(workPassNotificationLog.notifiedAt))
       .limit(limit),
+    db
+      .select({
+        notifiedAt: passportNotificationLog.notifiedAt,
+        tier: passportNotificationLog.notificationType,
+        recordId: employees.id,
+        holderName: employees.name,
+        expiryDate: passportNotificationLog.expiryDate,
+      })
+      .from(passportNotificationLog)
+      .innerJoin(employees, eq(passportNotificationLog.employeeId, employees.id))
+      .orderBy(desc(passportNotificationLog.notifiedAt))
+      .limit(limit),
   ]);
-  return { employeeCerts, companyCerts, equipmentRows, workPasses };
+  return { employeeCerts, companyCerts, equipmentRows, workPasses, passports };
 }

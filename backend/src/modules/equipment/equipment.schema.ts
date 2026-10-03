@@ -21,6 +21,13 @@ export const createEquipmentSchema = z.object({
   notes: optionalText(2000),
 });
 
+/** A spreadsheet row: the site is given by project code. */
+export const importEquipmentSchema = createEquipmentSchema
+  .omit({ projectId: true })
+  .extend({ site: optionalText(50) });
+
+export type ImportEquipmentRow = z.infer<typeof importEquipmentSchema>;
+
 export const updateEquipmentSchema = createEquipmentSchema.partial();
 
 export type CreateEquipmentInput = z.infer<typeof createEquipmentSchema>;

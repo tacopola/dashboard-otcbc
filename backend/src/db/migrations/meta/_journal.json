@@ -71,6 +71,13 @@
       "when": 1791006171739,
       "tag": "0009_local_work_pass",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1791007102552,
+      "tag": "0010_passport_and_totp",
+      "breakpoints": true
     }
   ]
 }

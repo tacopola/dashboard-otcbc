@@ -9,6 +9,8 @@ export interface UserAccount {
   role: Role;
   active: boolean;
   lastLoginAt: string | null;
+  /** IT accounts: authenticator app set up for two-factor sign-in. */
+  totpEnabled: boolean;
   createdAt: string;
 }
 
@@ -45,6 +47,11 @@ export function setUserActive(id: number, active: boolean) {
 
 export function resetUserPassword(id: number, password: string) {
   return api(`/users/${id}/reset-password`, { method: "POST", body: { password } });
+}
+
+/** Lost phone: the account sets up a new authenticator at its next sign-in. */
+export function resetUserTwoFactor(id: number) {
+  return api(`/users/${id}/reset-2fa`, { method: "POST" });
 }
 
 export function deleteUser(id: number) {

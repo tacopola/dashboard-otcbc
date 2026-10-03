@@ -5,6 +5,7 @@ export const complianceKindSchema = z.enum([
   "company_certificate",
   "equipment_inspection",
   "work_pass",
+  "passport",
 ]);
 
 export const listComplianceItemsQuerySchema = z.object({

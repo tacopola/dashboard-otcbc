@@ -28,7 +28,7 @@ function formatDate(dateStr: string): string {
 
 /** What a reminder is about. Company certificates have no holder. */
 export interface ReminderItem {
-  kind: "certification" | "inspection" | "work_pass";
+  kind: "certification" | "inspection" | "work_pass" | "passport";
   /** Certification type, equipment name, or work pass type ("Work Permit"). */
   name: string;
   /** The employee, or null for company certificates and equipment. */
@@ -98,6 +98,8 @@ function phrase(item: ReminderItem): string {
       return `The ${item.name} inspection`;
     case "work_pass":
       return `${item.holderName}'s ${item.name}`;
+    case "passport":
+      return `${item.holderName}'s passport`;
   }
 }
 
@@ -118,6 +120,7 @@ const ITEM_ROW_LABEL: Record<ReminderItem["kind"], string> = {
   certification: "CERTIFICATION",
   inspection: "EQUIPMENT / MACHINE",
   work_pass: "WORK PASS",
+  passport: "PASSPORT",
 };
 
 export function subjectFor(tier: NotificationTier, item: ReminderItem): string {

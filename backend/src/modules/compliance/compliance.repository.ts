@@ -67,6 +67,20 @@ export function workPasses() {
     .where(isNotNull(employees.workPassExpiry));
 }
 
+export function passports() {
+  return db
+    .select({
+      id: employees.id,
+      expiryDate: employees.passportExpiry,
+      holder: employees.name,
+      employeeType: employees.employeeType,
+      projectName: projects.name,
+    })
+    .from(employees)
+    .leftJoin(projects, eq(employees.projectId, projects.id))
+    .where(isNotNull(employees.passportExpiry));
+}
+
 export async function headcounts() {
   const [[e], [p], [q]] = await Promise.all([
     db.select({ n: count() }).from(employees),

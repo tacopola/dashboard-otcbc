@@ -12,8 +12,19 @@ export const createEmployeeCertificateSchema = z.object({
   customValidityMonths: optionalPositiveInt,
 });
 
+/** A spreadsheet row: the employee and certification type are given by name. */
+export const importEmployeeCertificateSchema = z.object({
+  employee: z.string().trim().min(1),
+  certification: z.string().trim().min(1),
+  issueDate: isoDate,
+  customValidityMonths: optionalPositiveInt,
+});
+
+export type ImportEmployeeCertificateRow = z.infer<typeof importEmployeeCertificateSchema>;
+
 export const listEmployeeCertificatesQuerySchema = z.object({
   employeeType: employeeTypeSchema.optional(),
+  employeeId: z.coerce.number().int().positive().optional(),
 });
 
 export type CreateEmployeeCertificateInput = z.infer<typeof createEmployeeCertificateSchema>;

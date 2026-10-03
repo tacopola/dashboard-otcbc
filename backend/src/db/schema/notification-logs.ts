@@ -63,3 +63,17 @@ export const workPassNotificationLog = pgTable(
   },
   (t) => [unique().on(t.employeeId, t.expiryDate, t.notificationType)]
 );
+
+export const passportNotificationLog = pgTable(
+  "passport_notification_log",
+  {
+    id: serial("id").primaryKey(),
+    employeeId: integer("employee_id")
+      .notNull()
+      .references(() => employees.id, { onDelete: "cascade" }),
+    expiryDate: date("expiry_date").notNull(),
+    notifiedAt: timestamp("notified_at").notNull().defaultNow(),
+    notificationType: notificationTypeEnum("notification_type").notNull(),
+  },
+  (t) => [unique().on(t.employeeId, t.expiryDate, t.notificationType)]
+);

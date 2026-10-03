@@ -20,9 +20,15 @@ export function createApp() {
 
   app.disable("x-powered-by");
   app.set("trust proxy", 1); // behind nginx
-  app.use(express.json());
+  app.use(express.json({ limit: "2mb" })); // spreadsheet imports
   app.use(express.urlencoded({ extended: false }));
   app.use(cookieParser());
+  // Uploaded files are served from this origin: never let a browser guess a
+  // different content type (e.g. treat a renamed file as HTML).
+  app.use((_req, res, next) => {
+    res.set("X-Content-Type-Options", "nosniff");
+    next();
+  });
 
   // --- API ---
   const api = express.Router();

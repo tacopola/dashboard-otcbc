@@ -23,11 +23,16 @@ export function canAccess(role: Role, department: Department): boolean {
 
 /** Records with an expiry date, by the department that owns them. */
 export type ComplianceKind =
-  "employee_certificate" | "company_certificate" | "equipment_inspection" | "work_pass";
+  | "employee_certificate"
+  | "company_certificate"
+  | "equipment_inspection"
+  | "work_pass"
+  | "passport";
 
 export const KIND_DEPARTMENT: Record<ComplianceKind, Department> = {
   employee_certificate: "hr",
   work_pass: "hr",
+  passport: "hr",
   company_certificate: "administrative",
   equipment_inspection: "administrative",
 };

@@ -30,6 +30,8 @@ export interface Employee {
   workPassNumber: string | null;
   workPassExpiry: string | null;
   workPassStatus: CertStatus | null;
+  passportExpiry: string | null;
+  passportStatus: CertStatus | null;
 }
 
 export interface EmployeeInput {
@@ -46,6 +48,8 @@ export interface WorkPassInput {
   workPassType: WorkPassType | "";
   workPassNumber: string;
   workPassExpiry: string;
+  /** Blank clears it. */
+  passportExpiry: string;
 }
 
 export const employeesKey = ["employees"] as const;
@@ -63,6 +67,13 @@ export function createEmployee(input: EmployeeInput) {
 
 export function updateEmployee(id: number, input: EmployeeInput) {
   return api<Employee>(`/employees/${id}`, { method: "PATCH", body: input });
+}
+
+export function useEmployee(id: number) {
+  return useQuery({
+    queryKey: [...employeesKey, "one", id],
+    queryFn: () => api<Employee>(`/employees/${id}`),
+  });
 }
 
 export function updateWorkPass(id: number, input: WorkPassInput) {

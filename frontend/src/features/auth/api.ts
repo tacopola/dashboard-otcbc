@@ -10,6 +10,9 @@ export interface CurrentUser {
   role: Role;
 }
 
+/** After the IT password: enter a code, or first scan the QR to set up the authenticator. */
+export type TwoFactorStep = { step: "verify" } | { step: "setup"; qr: string; secret: string };
+
 export const currentUserKey = ["auth", "me"] as const;
 
 /** The signed-in user, or null when signed out. */
@@ -42,11 +45,22 @@ export function useSessionUser(): CurrentUser {
 export function useAuthActions() {
   const queryClient = useQueryClient();
   return {
-    /** `portal` picks the main app (admin/HR) or the IT portal sign-in. */
-    async login(email: string, password: string, portal: "staff" | "it" = "staff") {
-      const user = await api<CurrentUser>(portal === "it" ? "/auth/it-login" : "/auth/login", {
+    /** Main app (admin/HR): password only. */
+    async login(email: string, password: string) {
+      const user = await api<CurrentUser>("/auth/login", {
         method: "POST",
         body: { email, password },
+      });
+      queryClient.setQueryData(currentUserKey, user);
+    },
+    /** IT portal step 1: the password. Step 2 is `verifyItCode`. */
+    itLogin(email: string, password: string) {
+      return api<TwoFactorStep>("/auth/it-login", { method: "POST", body: { email, password } });
+    },
+    async verifyItCode(code: string) {
+      const user = await api<CurrentUser>("/auth/it-login/verify", {
+        method: "POST",
+        body: { code },
       });
       queryClient.setQueryData(currentUserKey, user);
     },
