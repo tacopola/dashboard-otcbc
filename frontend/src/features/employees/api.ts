@@ -24,8 +24,8 @@ export interface Employee {
   department: string | null;
   email: string | null;
   employeeType: EmployeeType;
-  projectId: number | null;
-  project: { id: number; code: string; name: string } | null;
+  /** Projects / sites they're deployed to — can be several at once. */
+  projects: { id: number; code: string; name: string }[];
   workPassType: WorkPassType | null;
   workPassNumber: string | null;
   workPassExpiry: string | null;
@@ -82,12 +82,4 @@ export function updateWorkPass(id: number, input: WorkPassInput) {
 
 export function deleteEmployee(id: number) {
   return api(`/employees/${id}`, { method: "DELETE" });
-}
-
-/** Deploy an employee to a project/site, or take them off site (null). */
-export function assignToProject(employeeId: number, projectId: number | null) {
-  return api<Employee>(`/employees/${employeeId}`, {
-    method: "PATCH",
-    body: { projectId: projectId ?? "" },
-  });
 }

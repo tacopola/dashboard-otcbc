@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { optionalId, optionalIsoDate, optionalText } from "../../lib/validation";
+import { optionalIsoDate, optionalText } from "../../lib/validation";
 
 export const employeeTypeSchema = z.enum(["office_staff", "worker"]);
 
@@ -12,7 +12,6 @@ export const createEmployeeSchema = z.object({
   department: optionalText(),
   email: optionalText().pipe(z.email().max(255).nullable()),
   employeeType: employeeTypeSchema,
-  projectId: optionalId,
   // Blank = citizen/PR, no work pass.
   workPassType: z
     .preprocess((v) => (v === "" ? null : v), workPassTypeSchema.nullish())
@@ -25,7 +24,7 @@ export const createEmployeeSchema = z.object({
 export const updateEmployeeSchema = createEmployeeSchema.partial();
 
 /** A spreadsheet row. Sites are assigned in Projects & sites, never by import. */
-export const importEmployeeSchema = createEmployeeSchema.omit({ projectId: true });
+export const importEmployeeSchema = createEmployeeSchema;
 
 export type ImportEmployeeRow = z.infer<typeof importEmployeeSchema>;
 

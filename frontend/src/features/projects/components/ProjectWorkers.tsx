@@ -12,8 +12,8 @@ import {
 } from "@/components/ui/select";
 import { errorMessage } from "@/lib/api";
 import { complianceKey } from "@/features/compliance/api";
-import { assignToProject, employeesKey, type Employee } from "@/features/employees/api";
-import { projectsKey, type Project } from "../api";
+import { employeesKey, type Employee } from "@/features/employees/api";
+import { addWorker, projectsKey, removeWorker, type Project } from "../api";
 
 const TYPE_LABELS = { office_staff: "Office staff", worker: "Worker" } as const;
 
@@ -30,8 +30,9 @@ export function ProjectWorkers({
   const [employeeId, setEmployeeId] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const onSite = employees.filter((e) => e.projectId === project.id);
-  const others = employees.filter((e) => e.projectId !== project.id);
+  const isOnSite = (e: Employee) => e.projects.some((p) => p.id === project.id);
+  const onSite = employees.filter(isOnSite);
+  const others = employees.filter((e) => !isOnSite(e));
 
   function run(action: () => Promise<unknown>) {
     setError(null);
@@ -63,7 +64,7 @@ export function ProjectWorkers({
             {others.map((e) => (
               <SelectItem key={e.id} value={String(e.id)}>
                 {e.name}
-                {e.project ? ` (now at ${e.project.code})` : ""}
+                {e.projects.length ? ` (also at ${e.projects.map((p) => p.code).join(", ")})` : ""}
               </SelectItem>
             ))}
           </SelectContent>
@@ -71,7 +72,7 @@ export function ProjectWorkers({
         <Button
           size="sm"
           disabled={!employeeId || isPending}
-          onClick={() => run(() => assignToProject(Number(employeeId), project.id))}
+          onClick={() => run(() => addWorker(project.id, Number(employeeId)))}
         >
           Assign to {project.code}
         </Button>
@@ -95,7 +96,7 @@ export function ProjectWorkers({
                   size="sm"
                   variant="soft-destructive"
                   disabled={isPending}
-                  onClick={() => run(() => assignToProject(e.id, null))}
+                  onClick={() => run(() => removeWorker(project.id, e.id))}
                 >
                   Remove from site
                 </Button>

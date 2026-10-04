@@ -29,7 +29,13 @@ export async function downloadProjectReport(projects: Project[], role: Role) {
 
   const onSite = <T extends { projectId: number | null }>(rows: T[]) =>
     rows.filter((r) => r.projectId !== null && ids.has(r.projectId));
-  const workers = onSite(employees);
+  // An employee can be on several projects: list the selected ones they're on.
+  const sitesOf = (e: Employee) =>
+    e.projects
+      .filter((p) => ids.has(p.id))
+      .map((p) => p.code)
+      .join(", ");
+  const workers = employees.filter((e) => sitesOf(e));
   const workerById = new Map(workers.map((e) => [e.id, e]));
   const workerCerts = certificates.filter((c) => workerById.has(c.employeeId));
   const machines = onSite(equipment);
@@ -71,7 +77,7 @@ export async function downloadProjectReport(projects: Project[], role: Role) {
         : []),
     ]),
     sheet("Workers", workers, [
-      { header: "Project", value: project },
+      { header: "Project", value: sitesOf },
       { header: "Employee", value: (e) => e.name, width: 24 },
       { header: "Type", value: (e) => TYPE_LABELS[e.employeeType] },
       { header: "Department", value: (e) => e.department },
@@ -97,7 +103,7 @@ export async function downloadProjectReport(projects: Project[], role: Role) {
       },
     ]),
     sheet("Worker certificates", workerCerts, [
-      { header: "Project", value: (c) => codeOf.get(workerById.get(c.employeeId)!.projectId!) },
+      { header: "Project", value: (c) => sitesOf(workerById.get(c.employeeId)!) },
       { header: "Employee", value: (c) => workerById.get(c.employeeId)!.name, width: 24 },
       { header: "Certification", value: (c) => c.certification?.name, width: 24 },
       { header: "Issued", value: (c) => c.issueDate },
