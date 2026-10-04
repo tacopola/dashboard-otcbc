@@ -1,8 +1,6 @@
 import { pool } from "../src/db";
 import * as userRepository from "../src/modules/users/user.repository";
 
-// Lock-out recovery when no other IT account can reset it from the portal:
-//   npm run reset-2fa -- it@company.com
 async function main() {
   const [email] = process.argv.slice(2);
   if (!email) {

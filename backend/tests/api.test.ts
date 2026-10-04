@@ -431,9 +431,12 @@ describe.skipIf(!enabled)("API", async () => {
         .attach("file", Buffer.from("%PDF-1.4 test"), "cert.pdf")
         .expect(201);
       expect(res.body.expiryDate).toBe("2028-01-15");
+      // Readable on disk: employee_certificate_random.ext — never the uploader's file name.
+      expect(res.body.fileUrl).toMatch(new RegExp(`^worker-${tag}_type-${tag}_[0-9a-f]{6}\\.pdf$`));
       recordId = res.body.id;
       const file = await hr.get(`/api/employee-certificates/${recordId}/file`).expect(200);
       expect(file.headers["content-type"]).toBe("application/pdf");
+      expect(file.headers["content-disposition"]).toBe(`inline; filename="${res.body.fileUrl}"`);
       expect(
         (
           await hr
@@ -477,6 +480,9 @@ describe.skipIf(!enabled)("API", async () => {
         .expect(201);
       equipmentId = res.body.id;
       created.equipment.push(equipmentId);
+      expect(res.body.inspectionFileUrl).toMatch(
+        new RegExp(`^crane-${tag}_tc-01_inspection_[0-9a-f]{6}\\.pdf$`)
+      );
       await admin.get(`/api/equipment/${equipmentId}/file`).expect(200);
       const list = (await admin.get("/api/equipment").expect(200)).body;
       expect(list.find((e: { id: number }) => e.id === equipmentId)).toMatchObject({

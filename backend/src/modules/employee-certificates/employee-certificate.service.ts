@@ -28,12 +28,12 @@ export async function create(
 ) {
   const employee = await employeeRepository.findById(input.employeeId);
   if (!employee) throw new BadRequestError("Invalid employeeId");
-  const validityMonths = await certificationTypeService.resolveValidityMonths(
+  const certType = await certificationTypeService.resolveForRecord(
     input.certificationId,
     input.customValidityMonths
   );
-  const expiryDate = computeExpiryDate(input.issueDate, validityMonths);
-  const fileUrl = await saveUploadedFile(file);
+  const expiryDate = computeExpiryDate(input.issueDate, certType.validityMonths);
+  const fileUrl = await saveUploadedFile(file, [employee.name, certType.name]);
 
   const record = await employeeCertificateRepository.create({
     ...input,
