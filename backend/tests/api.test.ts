@@ -338,11 +338,14 @@ describe.skipIf(!enabled)("API", async () => {
           email: "",
           employeeType: "worker",
           workPassType: "work_permit",
+          nricFin: "G1234567N",
+          finExpiry: "2027-01-01",
           workPassNumber: "WP123",
           workPassExpiry: "2020-01-01",
         })
         .expect(201);
       workerId = worker.body.id;
+      expect(worker.body).toMatchObject({ nricFin: "G1234567N", finExpiry: "2027-01-01" });
       const office = await hr
         .post("/api/employees")
         .send({ name: `Office ${tag}`, employeeType: "office_staff", workPassType: "" })
@@ -400,13 +403,18 @@ describe.skipIf(!enabled)("API", async () => {
           name: `Local ${tag}`,
           employeeType: "worker",
           workPassType: "local",
-          workPassNumber: "S1234567A",
+          nricFin: "S1234567A",
+          finExpiry: "2030-01-01",
+          workPassNumber: "WP1",
           workPassExpiry: "2030-01-01",
         })
         .expect(201);
       created.employees.push(res.body.id);
+      // The NRIC is kept; there's no FIN expiry or work permit.
       expect(res.body).toMatchObject({
         workPassType: "local",
+        nricFin: "S1234567A",
+        finExpiry: null,
         workPassNumber: null,
         workPassExpiry: null,
       });

@@ -12,7 +12,7 @@ export type NotificationTier = "30_day" | "14_day" | "7_day" | "expired";
 export const WORK_PASS_LABELS = {
   work_permit: "Work Permit",
   s_pass: "S Pass",
-  employment_pass: "Employment Pass",
+  employment_pass: "E Pass",
   local: "Local (SG citizen / PR)",
 } as const;
 

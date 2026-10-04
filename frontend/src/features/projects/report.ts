@@ -85,8 +85,9 @@ export async function downloadProjectReport(projects: Project[], role: Role) {
         header: "Work pass",
         value: (e) => workPassLabel(e.workPassType),
       },
-      { header: "Pass no.", value: (e) => e.workPassNumber },
-      { header: "Pass expiry", value: (e) => e.workPassExpiry },
+      { header: "NRIC/FIN", value: (e) => e.nricFin },
+      { header: "Work permit no.", value: (e) => e.workPassNumber },
+      { header: "Work permit expiry", value: (e) => e.workPassExpiry },
       {
         header: "Pass status",
         value: (e) => (e.workPassStatus ? statusLabel(e.workPassStatus) : ""),

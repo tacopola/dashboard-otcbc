@@ -15,6 +15,7 @@ import {
 import { errorMessage } from "@/lib/api";
 import { complianceKey } from "@/features/compliance/api";
 import {
+  cleanWorkPass,
   employeesKey,
   updateWorkPass,
   WORK_PASS_LABELS,
@@ -25,6 +26,8 @@ import {
 const empty = {
   employeeId: "",
   workPassType: "" as WorkPassType | "",
+  nricFin: "",
+  finExpiry: "",
   workPassNumber: "",
   workPassExpiry: "",
 };
@@ -42,6 +45,8 @@ export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
     setForm({
       employeeId,
       workPassType: e?.workPassType ?? "",
+      nricFin: e?.nricFin ?? "",
+      finExpiry: e?.finExpiry ?? "",
       workPassNumber: e?.workPassNumber ?? "",
       workPassExpiry: e?.workPassExpiry ?? "",
     });
@@ -55,7 +60,7 @@ export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
     setError(null);
     setNotice(null);
     const { employeeId, ...entered } = form;
-    const pass = isLocal ? { ...entered, workPassNumber: "", workPassExpiry: "" } : entered;
+    const pass = cleanWorkPass(entered);
     const name = employees.find((x) => String(x.id) === employeeId)?.name;
     startTransition(async () => {
       try {
@@ -77,9 +82,9 @@ export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
       <CardHeader>
         <CardTitle>Record a work pass</CardTitle>
         <CardDescription>
-          Choose the employee, then enter their Work Permit / S Pass / EP details. For Singapore
-          citizens and PRs choose Local — no pass number or expiry needed. To renew, choose the
-          employee and change the expiry date.
+          Choose the employee, then enter their NRIC/FIN and Work Permit / S Pass / E Pass details.
+          For Singapore citizens and PRs choose Local and enter the NRIC only. To renew, choose the
+          employee and change the expiry dates.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -127,7 +132,26 @@ export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
               </Select>
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="wp-number">Pass no.</Label>
+              <Label htmlFor="wp-nric">NRIC/FIN</Label>
+              <Input
+                id="wp-nric"
+                className="w-[130px]"
+                value={form.nricFin}
+                onChange={(e) => setForm({ ...form, nricFin: e.target.value })}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="wp-fin-expiry">NRIC/FIN expiry</Label>
+              <Input
+                id="wp-fin-expiry"
+                type="date"
+                disabled={isLocal}
+                value={form.finExpiry}
+                onChange={(e) => setForm({ ...form, finExpiry: e.target.value })}
+              />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="wp-number">Work permit no.</Label>
               <Input
                 id="wp-number"
                 className="w-[150px]"
@@ -137,7 +161,7 @@ export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="wp-expiry">Expiry date</Label>
+              <Label htmlFor="wp-expiry">Work permit expiry</Label>
               <Input
                 id="wp-expiry"
                 type="date"

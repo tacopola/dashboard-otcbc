@@ -28,6 +28,7 @@ import { useRowSelection } from "@/lib/useRowSelection";
 import { errorMessage } from "@/lib/api";
 import { complianceKey } from "@/features/compliance/api";
 import {
+  cleanWorkPass,
   employeesKey,
   updateWorkPass,
   WORK_PASS_LABELS,
@@ -40,18 +41,22 @@ import { RecordWorkPassForm } from "./RecordWorkPassForm";
 
 const NO_PASS = "none";
 
-/** Work Permit / S Pass / EP expiry for every employee; citizens/PRs have none. */
-export function WorkPassesTable({ employees }: { employees: Employee[] }) {
+const emptyForm: WorkPassInput = {
+  workPassType: "",
+  nricFin: "",
+  finExpiry: "",
+  workPassNumber: "",
+  workPassExpiry: "",
+};
+
+/** Work Permit / S Pass / EP for one group of employees; citizens/PRs have none. */
+export function WorkPassesTable({ employees, title }: { employees: Employee[]; title: string }) {
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [form, setForm] = useState<WorkPassInput>({
-    workPassType: "",
-    workPassNumber: "",
-    workPassExpiry: "",
-  });
+  const [form, setForm] = useState(emptyForm);
   const [error, setError] = useState<string | null>(null);
 
   const withPass = employees.filter((e) => e.workPassType && e.workPassType !== "local");
@@ -68,8 +73,7 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
       .filter(
         (e) =>
           !q ||
-          e.name.toLowerCase().includes(q) ||
-          (e.workPassNumber ?? "").toLowerCase().includes(q)
+          [e.name, e.nricFin, e.workPassNumber].some((v) => (v ?? "").toLowerCase().includes(q))
       )
       .filter((e) =>
         filter === "all"
@@ -88,7 +92,7 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
 
   function download() {
     const rows = selection.rowsToExport(employees, filtered, keyOf);
-    return downloadReport("work passes", [
+    return downloadReport(title.toLowerCase(), [
       sheet("Work passes", rows, [
         { header: "Employee", value: (e) => e.name, width: 24 },
         { header: "Type", value: (e) => (e.employeeType === "worker" ? "Worker" : "Office staff") },
@@ -97,8 +101,10 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
           value: (e) => workPassLabel(e.workPassType),
           width: 18,
         },
-        { header: "Pass no.", value: (e) => e.workPassNumber },
-        { header: "Expires", value: (e) => e.workPassExpiry },
+        { header: "NRIC/FIN", value: (e) => e.nricFin },
+        { header: "NRIC/FIN expiry", value: (e) => e.finExpiry, width: 16 },
+        { header: "Work permit no.", value: (e) => e.workPassNumber, width: 16 },
+        { header: "Work permit expiry", value: (e) => e.workPassExpiry, width: 18 },
         {
           header: "Status",
           value: (e) => (e.workPassStatus ? statusLabel(e.workPassStatus) : null),
@@ -111,6 +117,8 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
     setEditingId(e.id);
     setForm({
       workPassType: e.workPassType ?? "",
+      nricFin: e.nricFin ?? "",
+      finExpiry: e.finExpiry ?? "",
       workPassNumber: e.workPassNumber ?? "",
       workPassExpiry: e.workPassExpiry ?? "",
     });
@@ -118,11 +126,7 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
 
   function handleSave(id: number) {
     setError(null);
-    // Not recorded or local (citizen/PR): there's no number or expiry to keep.
-    const input =
-      form.workPassType && form.workPassType !== "local"
-        ? form
-        : { ...form, workPassNumber: "", workPassExpiry: "" };
+    const input = cleanWorkPass(form);
     startTransition(async () => {
       try {
         await updateWorkPass(id, input);
@@ -161,12 +165,12 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
       <Card className="mt-6">
         <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3 space-y-0">
           <div>
-            <CardTitle>Work passes</CardTitle>
+            <CardTitle>{title}</CardTitle>
             <CardDescription>Use Edit on a row to change or remove a pass.</CardDescription>
           </div>
           <div className="flex items-center gap-3">
             <Input
-              placeholder="Search name or pass no.…"
+              placeholder="Search name, NRIC/FIN, permit no.…"
               className="w-[220px]"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -199,8 +203,10 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                 <SelectAllHead selection={selection} />
                 <TableHead>Employee</TableHead>
                 <TableHead>Pass type</TableHead>
-                <TableHead>Pass no.</TableHead>
-                <TableHead>Expires</TableHead>
+                <TableHead>NRIC/FIN</TableHead>
+                <TableHead>NRIC/FIN expiry</TableHead>
+                <TableHead>Work permit no.</TableHead>
+                <TableHead>Work permit expiry</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
@@ -208,7 +214,7 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
             <TableBody>
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
+                  <TableCell colSpan={9} className="py-8 text-center text-muted-foreground">
                     No employees match this filter.
                   </TableCell>
                 </TableRow>
@@ -243,7 +249,24 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                     </TableCell>
                     <TableCell>
                       <Input
-                        aria-label="Pass number"
+                        aria-label="NRIC/FIN"
+                        className="w-[120px]"
+                        value={form.nricFin}
+                        onChange={(ev) => setForm({ ...form, nricFin: ev.target.value })}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        aria-label="NRIC/FIN expiry"
+                        type="date"
+                        disabled={!form.workPassType || form.workPassType === "local"}
+                        value={form.finExpiry}
+                        onChange={(ev) => setForm({ ...form, finExpiry: ev.target.value })}
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Input
+                        aria-label="Work permit number"
                         className="w-[130px]"
                         disabled={!form.workPassType || form.workPassType === "local"}
                         value={form.workPassNumber}
@@ -252,7 +275,7 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                     </TableCell>
                     <TableCell>
                       <Input
-                        aria-label="Pass expiry"
+                        aria-label="Work permit expiry"
                         type="date"
                         disabled={!form.workPassType || form.workPassType === "local"}
                         value={form.workPassExpiry}
@@ -277,6 +300,12 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {workPassLabel(e.workPassType)}
+                    </TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">
+                      {e.nricFin ?? "—"}
+                    </TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">
+                      {e.finExpiry ?? "—"}
                     </TableCell>
                     <TableCell className="tabular-nums text-muted-foreground">
                       {e.workPassNumber ?? "—"}

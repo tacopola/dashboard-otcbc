@@ -24,8 +24,10 @@ export const EMPLOYEE_IMPORT_COLUMNS: ImportColumn[] = [
     header: "Pass type",
     key: "workPassType",
     example: "Work Permit",
-    hint: "Work Permit, S Pass, Employment Pass, or Local (Singapore citizen / PR). Blank = not recorded.",
-    parse: choice(WORK_PASS_LABELS),
+    hint: "Work Permit, S Pass, E Pass, or Local (Singapore citizen / PR). Blank = not recorded.",
+    // Older sheets spell out "Employment Pass".
+    parse: (text) =>
+      choice(WORK_PASS_LABELS)(/^employment pass$/i.test(text.trim()) ? "E Pass" : text),
   },
   {
     header: "Pass no.",
