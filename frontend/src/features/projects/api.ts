@@ -52,3 +52,12 @@ export function updateProject(id: number, input: ProjectInput) {
 export function deleteProject(id: number) {
   return api(`/projects/${id}`, { method: "DELETE" });
 }
+
+/** Deploy an employee to a project/site (they can be on several at once). */
+export function addWorker(projectId: number, employeeId: number) {
+  return api(`/projects/${projectId}/employees`, { method: "POST", body: { employeeId } });
+}
+
+export function removeWorker(projectId: number, employeeId: number) {
+  return api(`/projects/${projectId}/employees/${employeeId}`, { method: "DELETE" });
+}

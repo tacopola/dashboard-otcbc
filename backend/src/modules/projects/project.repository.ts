@@ -1,6 +1,6 @@
 import { and, eq, ne, sql } from "drizzle-orm";
 import { db } from "../../db";
-import { projects } from "../../db/schema";
+import { employeeProjects, projects } from "../../db/schema";
 
 type NewProject = typeof projects.$inferInsert;
 
@@ -17,11 +17,12 @@ export function listWithStats() {
     .select({
       project: projects,
       headcount: sql<number>`(
-        select count(*) from employees e where e.project_id = ${projectId}
+        select count(*) from employee_projects ep where ep.project_id = ${projectId}
       )::int`,
       nonCompliantCount: sql<number>`(
-        select count(*) from employees e
-        where e.project_id = ${projectId}
+        select count(*) from employee_projects ep
+        join employees e on e.id = ep.employee_id
+        where ep.project_id = ${projectId}
           and (
             e.work_pass_expiry < current_date
             or exists (
@@ -40,6 +41,26 @@ export function listWithStats() {
     })
     .from(projects)
     .orderBy(projects.code);
+}
+
+/** Deploys an employee to a project; returns false if they were already on it. */
+export async function addEmployee(projectId: number, employeeId: number): Promise<boolean> {
+  const rows = await db
+    .insert(employeeProjects)
+    .values({ projectId, employeeId })
+    .onConflictDoNothing()
+    .returning({ employeeId: employeeProjects.employeeId });
+  return rows.length > 0;
+}
+
+export async function removeEmployee(projectId: number, employeeId: number): Promise<boolean> {
+  const rows = await db
+    .delete(employeeProjects)
+    .where(
+      and(eq(employeeProjects.projectId, projectId), eq(employeeProjects.employeeId, employeeId))
+    )
+    .returning({ employeeId: employeeProjects.employeeId });
+  return rows.length > 0;
 }
 
 export async function findById(id: number) {

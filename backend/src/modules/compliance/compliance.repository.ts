@@ -1,4 +1,4 @@
-import { count, eq, isNotNull } from "drizzle-orm";
+import { count, eq, isNotNull, sql } from "drizzle-orm";
 import { db } from "../../db";
 import {
   certifications,
@@ -8,6 +8,13 @@ import {
   equipment,
   projects,
 } from "../../db/schema";
+
+// An employee can be on several projects: their project names, comma-separated.
+const employeeProjectNames = sql<string | null>`(
+  select string_agg(p.name, ', ' order by p.name)
+  from employee_projects ep join projects p on p.id = ep.project_id
+  where ep.employee_id = ${employees.id}
+)`;
 
 // Read-only queries across modules for the compliance views. Small company,
 // small tables: everything is loaded and filtered in the service.
@@ -20,12 +27,11 @@ export function employeeCertificates() {
       title: certifications.name,
       holder: employees.name,
       employeeType: employees.employeeType,
-      projectName: projects.name,
+      projectName: employeeProjectNames,
     })
     .from(employeeCertifications)
     .innerJoin(employees, eq(employeeCertifications.employeeId, employees.id))
-    .innerJoin(certifications, eq(employeeCertifications.certificationId, certifications.id))
-    .leftJoin(projects, eq(employees.projectId, projects.id));
+    .innerJoin(certifications, eq(employeeCertifications.certificationId, certifications.id));
 }
 
 export function companyCertificatesWithType() {
@@ -60,10 +66,9 @@ export function workPasses() {
       workPassType: employees.workPassType,
       holder: employees.name,
       employeeType: employees.employeeType,
-      projectName: projects.name,
+      projectName: employeeProjectNames,
     })
     .from(employees)
-    .leftJoin(projects, eq(employees.projectId, projects.id))
     .where(isNotNull(employees.workPassExpiry));
 }
 
@@ -74,10 +79,9 @@ export function passports() {
       expiryDate: employees.passportExpiry,
       holder: employees.name,
       employeeType: employees.employeeType,
-      projectName: projects.name,
+      projectName: employeeProjectNames,
     })
     .from(employees)
-    .leftJoin(projects, eq(employees.projectId, projects.id))
     .where(isNotNull(employees.passportExpiry));
 }
 

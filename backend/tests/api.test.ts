@@ -337,7 +337,6 @@ describe.skipIf(!enabled)("API", async () => {
           department: "Site",
           email: "",
           employeeType: "worker",
-          projectId,
           workPassType: "work_permit",
           workPassNumber: "WP123",
           workPassExpiry: "2020-01-01",
@@ -352,20 +351,42 @@ describe.skipIf(!enabled)("API", async () => {
       created.employees.push(workerId, officeId);
       expect(office.body.workPassType).toBeNull();
 
+      // Deployed to two sites at once.
+      const second = await admin
+        .post("/api/projects")
+        .send({ code: `Q-${tag}`, name: "Tower B" })
+        .expect(201);
+      created.projects.push(second.body.id);
+      for (const id of [projectId, second.body.id]) {
+        await admin
+          .post(`/api/projects/${id}/employees`)
+          .send({ employeeId: workerId })
+          .expect(204);
+      }
+
       const list = (await hr.get("/api/employees?type=worker").expect(200)).body;
       const row = list.find((e: { id: number }) => e.id === workerId);
-      expect(row).toMatchObject({ workPassStatus: "expired", project: { id: projectId } });
+      expect(row).toMatchObject({ workPassStatus: "expired" });
+      expect(row.projects.map((p: { id: number }) => p.id)).toEqual([projectId, second.body.id]);
+
+      // Off the second site again; the first assignment stays.
+      await admin.delete(`/api/projects/${second.body.id}/employees/${workerId}`).expect(204);
+      const profile = (await hr.get(`/api/employees/${workerId}`).expect(200)).body;
+      expect(profile.projects).toEqual([{ id: projectId, code: `P-${tag}`, name: "Tower A" }]);
+    });
+
+    it("validates site assignments", async () => {
+      const assign = (id: number, employeeId: number) =>
+        admin.post(`/api/projects/${id}/employees`).send({ employeeId });
+      expect((await assign(projectId, workerId)).status).toBe(409);
+      expect((await assign(projectId, 999999999)).body.error).toBe("Invalid employeeId");
+      expect((await assign(999999999, workerId)).status).toBe(404);
+      await admin.post(`/api/projects/${projectId}/employees`).send({}).expect(400);
+      await admin.delete(`/api/projects/${projectId}/employees/${officeId}`).expect(404);
     });
 
     it("validates references and work pass consistency", async () => {
       await hr.post("/api/employees").send({ name: "No type" }).expect(400);
-      expect(
-        (
-          await hr
-            .post("/api/employees")
-            .send({ name: "x", employeeType: "worker", projectId: 999999999 })
-        ).body.error
-      ).toBe("Invalid projectId");
       await hr
         .patch(`/api/employees/${officeId}`)
         .send({ workPassExpiry: "2027-01-01" })
@@ -395,12 +416,9 @@ describe.skipIf(!enabled)("API", async () => {
         .expect(400);
     });
 
-    it("clears blank fields and unassigns sites", async () => {
-      const res = await hr
-        .patch(`/api/employees/${officeId}`)
-        .send({ department: "", projectId: "" })
-        .expect(200);
-      expect(res.body).toMatchObject({ department: null, projectId: null });
+    it("clears blank fields", async () => {
+      const res = await hr.patch(`/api/employees/${officeId}`).send({ department: "" }).expect(200);
+      expect(res.body).toMatchObject({ department: null });
       await hr.patch("/api/employees/999999999").send({ name: "x" }).expect(404);
     });
   });
@@ -732,7 +750,7 @@ describe.skipIf(!enabled)("API", async () => {
       expect(profile).toMatchObject({
         workPassStatus: "valid",
         passportStatus: "expired",
-        project: null,
+        projects: [],
       });
       await hr.get("/api/employees/999999999").expect(404);
       expect(

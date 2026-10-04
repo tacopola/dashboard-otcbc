@@ -1,6 +1,7 @@
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors";
 import type { Actor } from "../../lib/session";
 import * as auditService from "../audit/audit.service";
+import * as employeeRepository from "../employees/employee.repository";
 import * as projectRepository from "./project.repository";
 import type { CreateProjectInput, UpdateProjectInput } from "./project.schema";
 
@@ -61,5 +62,42 @@ export async function remove(actor: Actor, id: number) {
     entityType: "project",
     entityId: id,
     summary: `Deleted project ${existing.code} — ${existing.name}`,
+  });
+}
+
+async function projectAndEmployee(projectId: number, employeeId: number) {
+  const [project, employee] = await Promise.all([
+    projectRepository.findById(projectId),
+    employeeRepository.findById(employeeId),
+  ]);
+  if (!project) throw new NotFoundError("Project not found");
+  if (!employee) throw new BadRequestError("Invalid employeeId");
+  return { project, employee };
+}
+
+/** Deploys an employee to this project (they can be on several projects at once). */
+export async function addEmployee(actor: Actor, projectId: number, employeeId: number) {
+  const { project, employee } = await projectAndEmployee(projectId, employeeId);
+  if (!(await projectRepository.addEmployee(projectId, employeeId))) {
+    throw new ConflictError(`${employee.name} is already on ${project.code}`);
+  }
+  await auditService.record(actor, {
+    action: "project.assign",
+    entityType: "project",
+    entityId: projectId,
+    summary: `Assigned ${employee.name} to ${project.code}`,
+  });
+}
+
+export async function removeEmployee(actor: Actor, projectId: number, employeeId: number) {
+  const { project, employee } = await projectAndEmployee(projectId, employeeId);
+  if (!(await projectRepository.removeEmployee(projectId, employeeId))) {
+    throw new NotFoundError(`${employee.name} is not on ${project.code}`);
+  }
+  await auditService.record(actor, {
+    action: "project.unassign",
+    entityType: "project",
+    entityId: projectId,
+    summary: `Removed ${employee.name} from ${project.code}`,
   });
 }

@@ -10,5 +10,12 @@ router.get("/", requireRole(...STAFF_ROLES), projectController.list);
 router.post("/", requireDepartment("administrative"), projectController.create);
 router.patch("/:id", requireDepartment("administrative"), projectController.update);
 router.delete("/:id", requireDepartment("administrative"), projectController.remove);
+// Workers deployed to the site (an employee can be on several projects).
+router.post("/:id/employees", requireDepartment("administrative"), projectController.addEmployee);
+router.delete(
+  "/:id/employees/:employeeId",
+  requireDepartment("administrative"),
+  projectController.removeEmployee
+);
 
 export default router;

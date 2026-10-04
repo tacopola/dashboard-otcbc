@@ -73,8 +73,10 @@ export function EmployeeProfilePage() {
         <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <Field label="Department">{e.department ?? "—"}</Field>
           <Field label="Email">{e.email ?? "—"}</Field>
-          <Field label="Site">
-            {e.project ? `${e.project.code} — ${e.project.name}` : "Not on a site"}
+          <Field label="Sites">
+            {e.projects.length
+              ? e.projects.map((p) => <div key={p.id}>{`${p.code} — ${p.name}`}</div>)
+              : "Not on a site"}
           </Field>
           <Field label="Certificates">{certs.length}</Field>
         </CardContent>

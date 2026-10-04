@@ -5,20 +5,25 @@ import type { EmployeeType } from "./employee.schema";
 
 type NewEmployee = typeof employees.$inferInsert;
 
+// The projects / sites each employee is deployed to.
+const withProjects = {
+  projectLinks: {
+    columns: {},
+    with: { project: { columns: { id: true, code: true, name: true } } },
+  },
+} as const;
+
 export function list(filter: { type?: EmployeeType } = {}) {
   return db.query.employees.findMany({
     where: filter.type ? eq(employees.employeeType, filter.type) : undefined,
-    with: { project: { columns: { id: true, code: true, name: true } } },
+    with: withProjects,
     orderBy: employees.id,
   });
 }
 
-/** One employee with their site — for the profile page. */
-export function findWithProject(id: number) {
-  return db.query.employees.findFirst({
-    where: eq(employees.id, id),
-    with: { project: { columns: { id: true, code: true, name: true } } },
-  });
+/** One employee with their sites — for the profile page. */
+export function findWithProjects(id: number) {
+  return db.query.employees.findFirst({ where: eq(employees.id, id), with: withProjects });
 }
 
 export async function findById(id: number) {
