@@ -15,6 +15,10 @@ export const employees = pgTable("employees", {
   employeeType: employeeTypeEnum("employee_type").notNull().default("worker"),
   // Null for citizens/PRs, who need no work pass.
   workPassType: workPassTypeEnum("work_pass_type"),
+  // NRIC (citizen / PR, no expiry) or FIN (foreigners, expires with their card).
+  nricFin: varchar("nric_fin", { length: 20 }),
+  finExpiry: date("fin_expiry"),
+  // The work permit / pass itself — shown as "Work permit no." / "Work permit expiry".
   workPassNumber: varchar("work_pass_number", { length: 50 }),
   workPassExpiry: date("work_pass_expiry"),
   // Passport details (HR → Passports). Personal data: HR access only.

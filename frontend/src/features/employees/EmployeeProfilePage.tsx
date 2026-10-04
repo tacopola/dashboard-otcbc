@@ -89,8 +89,10 @@ export function EmployeeProfilePage() {
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-4">
             <Field label="Type">{workPassLabel(e.workPassType)}</Field>
-            <Field label="Pass no.">{e.workPassNumber ?? "—"}</Field>
-            <Field label="Expires">{e.workPassExpiry ?? "—"}</Field>
+            <Field label="NRIC/FIN">{e.nricFin ?? "—"}</Field>
+            <Field label="NRIC/FIN expiry">{e.finExpiry ?? "—"}</Field>
+            <Field label="Work permit no.">{e.workPassNumber ?? "—"}</Field>
+            <Field label="Work permit expiry">{e.workPassExpiry ?? "—"}</Field>
             <Field label="Status">
               {e.workPassStatus ? <StatusBadge status={e.workPassStatus} /> : "—"}
             </Field>

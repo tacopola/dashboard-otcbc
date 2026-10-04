@@ -16,6 +16,8 @@ export const createEmployeeSchema = z.object({
   workPassType: z
     .preprocess((v) => (v === "" ? null : v), workPassTypeSchema.nullish())
     .transform((v) => v ?? null),
+  nricFin: optionalText(20),
+  finExpiry: optionalIsoDate,
   workPassNumber: optionalText(50),
   workPassExpiry: optionalIsoDate,
   passportNumber: optionalText(50),

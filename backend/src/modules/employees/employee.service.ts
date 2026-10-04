@@ -60,10 +60,10 @@ function assertValid(values: {
   }
 }
 
-/** Locals (citizen/PR) hold no pass, so there is no number or expiry to keep. */
+/** Locals (citizen/PR) hold no pass and their NRIC doesn't expire: only the NRIC is kept. */
 function withoutLocalPassDetails<T extends { workPassType?: string | null }>(input: T): T {
   return input.workPassType === "local"
-    ? { ...input, workPassNumber: null, workPassExpiry: null }
+    ? { ...input, workPassNumber: null, workPassExpiry: null, finExpiry: null }
     : input;
 }
 

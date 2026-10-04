@@ -26,7 +26,8 @@ import { AuditLogPage } from "@/features/audit/AuditLogPage";
 
 const HR_TABS = [
   { to: "/hr/employees", label: "Employees" },
-  { to: "/hr/work-passes", label: "Work passes" },
+  { to: "/hr/office-staff-work-passes", label: "Office staff work passes" },
+  { to: "/hr/worker-work-passes", label: "Worker work passes" },
   { to: "/hr/passports", label: "Passports" },
   { to: "/hr/office-staff-certificates", label: "Office staff certificates" },
   { to: "/hr/worker-certificates", label: "Worker certificates" },
@@ -59,6 +60,7 @@ const LEGACY_REDIRECTS: Record<string, string> = {
   "/users": "/it/users",
   "/administrative/machines": "/administrative/equipment",
   "/renewals": "/hr/renewals",
+  "/hr/work-passes": "/hr/worker-work-passes",
 };
 
 export function AppRoutes() {
@@ -87,7 +89,22 @@ export function AppRoutes() {
           <Route index element={<Navigate to="employees" replace />} />
           <Route path="employees" element={<EmployeesPage />} />
           <Route path="employees/:id" element={<EmployeeProfilePage />} />
-          <Route path="work-passes" element={<WorkPassesPage />} />
+          <Route
+            path="office-staff-work-passes"
+            element={
+              <WorkPassesPage
+                key="office_staff"
+                employeeType="office_staff"
+                title="Office staff work passes"
+              />
+            }
+          />
+          <Route
+            path="worker-work-passes"
+            element={
+              <WorkPassesPage key="worker" employeeType="worker" title="Worker work passes" />
+            }
+          />
           <Route path="passports" element={<PassportsPage />} />
           <Route path="renewals" element={<RenewalsPage key="hr" department="hr" />} />
           <Route

@@ -29,7 +29,9 @@ export function pageFor(item: Pick<ComplianceItem, "kind" | "employeeType">): st
         ? "/hr/office-staff-certificates"
         : "/hr/worker-certificates";
     case "work_pass":
-      return "/hr/work-passes";
+      return item.employeeType === "office_staff"
+        ? "/hr/office-staff-work-passes"
+        : "/hr/worker-work-passes";
     case "passport":
       return "/hr/passports";
     case "company_certificate":

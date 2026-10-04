@@ -10,7 +10,7 @@ export type WorkPassType = "work_permit" | "s_pass" | "employment_pass" | "local
 export const WORK_PASS_LABELS: Record<WorkPassType, string> = {
   work_permit: "Work Permit",
   s_pass: "S Pass",
-  employment_pass: "Employment Pass",
+  employment_pass: "E Pass",
   local: "Local (SG citizen / PR)",
 };
 
@@ -27,6 +27,10 @@ export interface Employee {
   /** Projects / sites they're deployed to — can be several at once. */
   projects: { id: number; code: string; name: string }[];
   workPassType: WorkPassType | null;
+  /** NRIC (citizen / PR) or FIN. */
+  nricFin: string | null;
+  finExpiry: string | null;
+  /** Shown as "Work permit no." / "Work permit expiry". */
   workPassNumber: string | null;
   workPassExpiry: string | null;
   workPassStatus: CertStatus | null;
@@ -49,8 +53,16 @@ export interface EmployeeInput {
 export interface WorkPassInput {
   /** "" = citizen/PR, no pass. */
   workPassType: WorkPassType | "";
+  nricFin: string;
+  finExpiry: string;
   workPassNumber: string;
   workPassExpiry: string;
+}
+
+/** Locals (citizen/PR) keep only their NRIC; without a pass type only the NRIC/FIN is kept. */
+export function cleanWorkPass(input: WorkPassInput): WorkPassInput {
+  if (input.workPassType && input.workPassType !== "local") return input;
+  return { ...input, finExpiry: "", workPassNumber: "", workPassExpiry: "" };
 }
 
 /** Blank clears a field. */

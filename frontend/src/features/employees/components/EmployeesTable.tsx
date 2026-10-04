@@ -86,8 +86,10 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
           header: "Work pass",
           value: (e) => workPassLabel(e.workPassType),
         },
-        { header: "Pass no.", value: (e) => e.workPassNumber },
-        { header: "Pass expiry", value: (e) => e.workPassExpiry },
+        { header: "NRIC/FIN", value: (e) => e.nricFin },
+        { header: "NRIC/FIN expiry", value: (e) => e.finExpiry, width: 16 },
+        { header: "Work permit no.", value: (e) => e.workPassNumber, width: 16 },
+        { header: "Work permit expiry", value: (e) => e.workPassExpiry, width: 18 },
         {
           header: "Pass status",
           value: (e) => (e.workPassStatus ? statusLabel(e.workPassStatus) : null),
