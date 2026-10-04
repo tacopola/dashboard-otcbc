@@ -1,3 +1,4 @@
+import { env } from "../../config/env";
 import { daysUntil } from "../../lib/cert-expiry";
 import { canAccess, KIND_DEPARTMENT } from "../../lib/departments";
 import type { Role } from "../../lib/session";
@@ -109,20 +110,23 @@ async function loadSources(): Promise<ReminderSource[]> {
 
 // Recipients are every active admin/HR account — never the tracked employee
 // (no login of their own) and never IT.
+/** Emails every recipient; returns how many were actually accepted by the mail service. */
 async function sendToAll(recipients: string[], tier: NotificationTier, item: ReminderItem) {
   const subject = subjectFor(tier, item);
   const text = textFor(tier, item);
   const html = htmlFor(tier, item);
 
+  let delivered = 0;
   for (const to of recipients) {
     try {
       await sendEmail({ to, subject, text, html });
+      delivered++;
     } catch (err) {
-      // One bad/rejected recipient shouldn't stop the rest of the batch,
-      // or prevent this milestone from being logged for everyone else.
+      // One bad/rejected recipient shouldn't stop the rest of the batch.
       console.error(`[notification] failed to email ${to}:`, err);
     }
   }
+  return delivered;
 }
 
 /**
@@ -139,6 +143,11 @@ export async function runExpiryNotificationScan() {
   const scanned = sources.reduce((n, s) => n + s.rows.length, 0);
   let sent = 0;
   if (recipients.length === 0) return { scanned, sent };
+  if (!env.RESEND_API_KEY) {
+    // Without a key every send fails; skip so nothing is marked as sent.
+    console.warn("[notification] RESEND_API_KEY is not set — reminder emails skipped.");
+    return { scanned, sent };
+  }
 
   for (const source of sources) {
     const due = source.rows.flatMap((row) =>
@@ -151,7 +160,9 @@ export async function runExpiryNotificationScan() {
     for (const { row, tier } of due) {
       const key = sentKey(row.id, tier, source.keyedByExpiry ? row.expiryDate : undefined);
       if (sentKeys.has(key)) continue;
-      await sendToAll(recipients, tier, row);
+      // Only record the milestone once someone actually received it; if the
+      // mail service is down, the next scan tries again.
+      if ((await sendToAll(recipients, tier, row)) === 0) continue;
       await source.log(row.id, row.expiryDate, tier);
       sentKeys.add(key);
       sent++;

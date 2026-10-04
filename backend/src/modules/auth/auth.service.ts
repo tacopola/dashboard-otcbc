@@ -8,12 +8,30 @@ import type { LoginInput, Portal } from "./auth.schema";
 
 type UserRow = NonNullable<Awaited<ReturnType<typeof userRepository.findByEmailWithPassword>>>;
 
+// Compared against when the email is unknown, so a wrong email takes as long
+// as a wrong password and response times don't reveal which accounts exist.
+const DUMMY_HASH = bcrypt.hashSync("no-such-account-placeholder", 12);
+
+/** The stored 2FA secret, or null if it can't be decrypted (JWT_SECRET changed). */
+function readSecret(user: UserRow): string | null {
+  if (!user.totpSecret) return null;
+  try {
+    return decryptSecret(user.totpSecret);
+  } catch {
+    return null;
+  }
+}
+
+const UNREADABLE_2FA =
+  "Your two-factor setup can no longer be read (the server's JWT_SECRET changed). Ask another IT account to reset your 2FA, or run: npm run reset-2fa -- your-email";
+
 /** Step 1 for both portals: the password, account status, and the right sign-in page. */
 export async function verifyPassword({ email, password }: LoginInput, portal: Portal, ip?: string) {
   const user = await userRepository.findByEmailWithPassword(email);
-  // Same message for unknown email and wrong password, so the response
-  // doesn't reveal which accounts exist.
-  if (!user || !(await bcrypt.compare(password, user.passwordHash))) {
+  // Same message (and same time) for unknown email and wrong password, so the
+  // response doesn't reveal which accounts exist.
+  const passwordOk = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
+  if (!user || !passwordOk) {
     await auditService.record(
       null,
       { action: "auth.login_failed", summary: `Failed ${portal} sign-in for ${email}` },
@@ -65,11 +83,14 @@ export async function completeSignIn(user: UserRow, portal: Portal, ip?: string)
  * matches what was scanned).
  */
 export async function startTwoFactor(user: UserRow) {
-  if (user.totpEnabled) return { step: "verify" as const };
-  let secret: string;
-  if (user.totpSecret) {
-    secret = decryptSecret(user.totpSecret);
-  } else {
+  if (user.totpEnabled) {
+    if (!readSecret(user)) throw new ForbiddenError(UNREADABLE_2FA);
+    return { step: "verify" as const };
+  }
+  // Not enrolled yet: reuse the pending secret, or start a new one (also when
+  // the pending one can't be read any more — nothing was enrolled with it).
+  let secret = readSecret(user);
+  if (!secret) {
     secret = newSecret();
     await userRepository.update(user.id, { totpSecret: encryptSecret(secret) });
   }
@@ -81,7 +102,9 @@ export async function verifyTwoFactor(userId: number, code: string, ip?: string)
   if (!user || !user.active || user.role !== "it" || !user.totpSecret) {
     throw new UnauthorizedError("Your sign-in expired. Enter your password again.");
   }
-  if (!verifyCode(decryptSecret(user.totpSecret), code)) {
+  const secret = readSecret(user);
+  if (!secret) throw new ForbiddenError(UNREADABLE_2FA);
+  if (!verifyCode(secret, code)) {
     await auditService.record(actorOf(user, ip), {
       action: "auth.2fa_failed",
       entityType: "user",

@@ -4,6 +4,7 @@ import { idParamsSchema } from "../../lib/validation";
 import { actorFrom } from "../../middleware/auth.middleware";
 import {
   createEmployeeSchema,
+  importEmployeeSchema,
   listEmployeesQuerySchema,
   updateEmployeeSchema,
 } from "./employee.schema";
@@ -25,7 +26,7 @@ export async function create(req: Request, res: Response) {
 }
 
 export async function importMany(req: Request, res: Response) {
-  const { rows } = importBodySchema(createEmployeeSchema).parse(req.body);
+  const { rows } = importBodySchema(importEmployeeSchema).parse(req.body);
   res.status(201).json(await employeeService.importMany(actorFrom(req), rows));
 }
 

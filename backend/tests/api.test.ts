@@ -686,6 +686,14 @@ describe.skipIf(!enabled)("API", async () => {
         .expect(401);
     });
 
+    it("an unreadable 2FA secret gives a clear message, not a server error", async () => {
+      const user = (await userRepository.findByEmail(email))!;
+      await userRepository.update(user.id, { totpSecret: "not-decryptable" });
+      const res = await request(app).post("/api/auth/it-login").send({ email, password });
+      expect(res.status).toBe(403);
+      expect(res.body.error).toMatch(/reset-2fa/);
+    });
+
     it("IT can reset another account's 2FA; it re-enrols at next sign-in", async () => {
       const users = (await itAgent.get("/api/users").expect(200)).body as {
         id: number;
@@ -741,14 +749,26 @@ describe.skipIf(!enabled)("API", async () => {
 
       const { runExpiryNotificationScan } =
         await import("../src/modules/notifications/notification.service");
+      // Mail service down: nothing is recorded as sent, so the next scan retries.
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => new Response("down", { status: 503 }))
+      );
+      try {
+        expect((await runExpiryNotificationScan()).sent).toBe(0);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+
       const fetchMock = vi.fn(async () => new Response("{}", { status: 200 }));
       vi.stubGlobal("fetch", fetchMock);
       try {
-        await runExpiryNotificationScan();
+        expect((await runExpiryNotificationScan()).sent).toBeGreaterThan(0);
         const subjects = fetchMock.mock.calls.map(
           (c) => JSON.parse((c as unknown as [string, { body: string }])[1].body).subject as string
         );
         expect(subjects).toContain(`Action required: Profile ${tag}'s passport has expired`);
+        expect((await runExpiryNotificationScan()).sent).toBe(0);
       } finally {
         vi.unstubAllGlobals();
       }
