@@ -5,7 +5,12 @@ import type { Actor } from "../../lib/session";
 import * as auditService from "../audit/audit.service";
 import * as projectRepository from "../projects/project.repository";
 import * as employeeRepository from "./employee.repository";
-import type { CreateEmployeeInput, EmployeeType, UpdateEmployeeInput } from "./employee.schema";
+import type {
+  CreateEmployeeInput,
+  EmployeeType,
+  ImportEmployeeRow,
+  UpdateEmployeeInput,
+} from "./employee.schema";
 
 function withStatuses<T extends { workPassExpiry: string | null; passportExpiry: string | null }>(
   e: T
@@ -96,7 +101,7 @@ export async function remove(actor: Actor, id: number) {
 }
 
 /** Bulk create from a spreadsheet. Names must be unique so certificates can be matched to them. */
-export async function importMany(actor: Actor, rows: CreateEmployeeInput[]) {
+export async function importMany(actor: Actor, rows: ImportEmployeeRow[]) {
   const taken = new Set((await employeeRepository.list()).map((e) => e.name.trim().toLowerCase()));
   const errors: string[] = [];
   rows.forEach((row, i) => {

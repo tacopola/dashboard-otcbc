@@ -18,7 +18,10 @@ services:
       timeout: 5s
       retries: 10
 
+  # Servers pull the images CI built (deploy.sh sets IMAGE_TAG in .env);
+  # `docker compose up --build` still builds them locally from source.
   backend:
+    image: ${IMAGE_PREFIX:-ghcr.io/tacopola/dashboard-otcbc}-backend:${IMAGE_TAG:-latest}
     build:
       context: ./backend
     restart: unless-stopped
@@ -37,12 +40,14 @@ services:
 
   # nginx: serves the built React app and proxies /api to the backend.
   frontend:
+    image: ${IMAGE_PREFIX:-ghcr.io/tacopola/dashboard-otcbc}-frontend:${IMAGE_TAG:-latest}
     build:
       context: ./frontend
     restart: unless-stopped
+    # HTTP_PORT / HTTPS_PORT in .env change them (e.g. 8080 on a NAS whose own UI uses 80).
     ports:
-      - "80:80"
-      - "443:443"
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
     # mount certbot/ssl certs here in production, e.g.:
     # volumes:
     #   - ./certs:/etc/nginx/certs:ro

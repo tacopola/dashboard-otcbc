@@ -10,6 +10,8 @@ export default defineConfig({
       DATABASE_URL: process.env.TEST_DATABASE_URL ?? "postgres://unused:unused@localhost:1/unused",
       UPLOADS_DIR: "./uploads-test",
       COOKIE_SECURE: "false",
+      // Reminder tests replace fetch; the scan only needs a key to be configured.
+      RESEND_API_KEY: "test-key",
     },
     fileParallelism: false,
   },

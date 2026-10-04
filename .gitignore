@@ -36,3 +36,6 @@ uploads-test/
 
 # typescript
 *.tsbuildinfo
+
+# deploy.sh database backups (on servers)
+backups/

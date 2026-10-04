@@ -1,0 +1,126 @@
+name: CI / CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  backend:
+    name: Backend (typecheck, lint, API tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: test
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # A throwaway database that only exists for this run.
+      DATABASE_URL: postgres://test:test@localhost:5432/test
+      TEST_DATABASE_URL: postgres://test:test@localhost:5432/test
+      JWT_SECRET: ci-only-secret
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      # Same npm major that generated package-lock.json.
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run db:migrate
+      - run: npm test
+
+  frontend:
+    name: Frontend (typecheck, lint, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm install -g npm@11
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run build
+
+  images:
+    name: Build & push images
+    # After a merge to main, once all checks passed: build the exact images
+    # that will run on the server and push them to GitHub Container Registry.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [backend, frontend]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        app: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      # Lets one build produce images for several CPU types (e.g. an ARM NAS).
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.app }}
+          # Repository variable IMAGE_PLATFORMS, e.g. "linux/amd64,linux/arm64" for an ARM NAS.
+          platforms: ${{ vars.IMAGE_PLATFORMS || 'linux/amd64' }}
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}-${{ matrix.app }}:${{ github.sha }}
+            ghcr.io/${{ github.repository }}-${{ matrix.app }}:latest
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+  deploy:
+    name: Deploy to server
+    needs: [images]
+    # A self-hosted runner installed on the server (labelled "dashboard").
+    runs-on: [self-hosted, dashboard]
+    # "production" environment: add yourself as a required reviewer in
+    # Settings → Environments so each deploy waits for your approval.
+    environment: production
+    # One deploy at a time; a newer merge waits for the running one.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - name: Deploy this commit (backup → pull images → restart)
+        env:
+          # The server's checkout (with its .env files). Repository variable DEPLOY_DIR.
+          DEPLOY_DIR: ${{ vars.DEPLOY_DIR || '/opt/dashboard' }}
+          # Optional repository variable BACKUP_DIR, e.g. a NAS shared folder.
+          BACKUP_DIR: ${{ vars.BACKUP_DIR }}
+        run: |
+          [ -n "$BACKUP_DIR" ] || unset BACKUP_DIR
+          "$DEPLOY_DIR/deploy.sh" "${{ github.sha }}"

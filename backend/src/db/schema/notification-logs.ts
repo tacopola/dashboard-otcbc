@@ -17,7 +17,10 @@ export const notificationLog = pgTable(
     notifiedAt: timestamp("notified_at").notNull().defaultNow(),
     notificationType: notificationTypeEnum("notification_type").notNull(),
   },
-  (t) => [index("notification_log_employee_cert_id_idx").on(t.employeeCertId)]
+  (t) => [
+    index("notification_log_employee_cert_id_idx").on(t.employeeCertId),
+    unique().on(t.employeeCertId, t.notificationType),
+  ]
 );
 
 export const companyNotificationLog = pgTable(
@@ -30,7 +33,10 @@ export const companyNotificationLog = pgTable(
     notifiedAt: timestamp("notified_at").notNull().defaultNow(),
     notificationType: notificationTypeEnum("notification_type").notNull(),
   },
-  (t) => [index("company_notification_log_company_cert_id_idx").on(t.companyCertId)]
+  (t) => [
+    index("company_notification_log_company_cert_id_idx").on(t.companyCertId),
+    unique().on(t.companyCertId, t.notificationType),
+  ]
 );
 
 // Equipment inspections and work passes are renewed in place (the date is

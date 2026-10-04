@@ -44,9 +44,17 @@ npm run dev                        # app on http://localhost:5173 (proxies /api 
 
 **Frontend** (`cd frontend`): `npm run dev`, `build` (writes `dist/`), `typecheck`, `lint`.
 
-**Production:** copy `backend/.env.example` to `backend/.env` and fill it in. Optionally copy
-`.env.example` to `.env` at the repo root to set the Postgres credentials. Then run
-`docker compose up -d --build`.
+**Production:** see **`docs/NAS-Deployment-and-Maintenance-Guide.pdf`** for the full
+setup and the maintenance schedule. In short:
+- **CI** (`.github/workflows/ci-cd.yml`) runs every check on each pull request.
+- **Images:** after a merge to `main`, CI builds the images and pushes them to GHCR
+  (`ghcr.io/tacopola/dashboard-otcbc-{backend,frontend}`, tagged with the commit SHA and `latest`).
+- **Deploy:** on the server, `./deploy.sh [sha]` updates the checkout, backs up the database,
+  pulls the images, and restarts. Run it with an older SHA to roll back. A self-hosted runner
+  (label `dashboard`) can run it automatically after you approve the `production` environment.
+- **Local build:** `docker compose up -d --build` still builds everything from source.
+
+For staff importing data, see `docs/Excel-Import-Guide.pdf`.
 
 **Tests:** unit tests always run. The API integration tests in `backend/tests/` run only
 when `TEST_DATABASE_URL` points at a **disposable, migrated** database. They create and

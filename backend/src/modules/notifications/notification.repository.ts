@@ -158,11 +158,17 @@ export async function listSentForWorkPasses(ids: number[]) {
 // --- Recording a send ----------------------------------------------------------
 
 export async function logEmployeeCertificate(id: number, tier: NotificationTier) {
-  await db.insert(notificationLog).values({ employeeCertId: id, notificationType: tier });
+  await db
+    .insert(notificationLog)
+    .values({ employeeCertId: id, notificationType: tier })
+    .onConflictDoNothing();
 }
 
 export async function logCompanyCertificate(id: number, tier: NotificationTier) {
-  await db.insert(companyNotificationLog).values({ companyCertId: id, notificationType: tier });
+  await db
+    .insert(companyNotificationLog)
+    .values({ companyCertId: id, notificationType: tier })
+    .onConflictDoNothing();
 }
 
 export async function logEquipment(id: number, expiryDate: string, tier: NotificationTier) {

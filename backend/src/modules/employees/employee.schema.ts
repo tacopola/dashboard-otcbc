@@ -24,6 +24,11 @@ export const createEmployeeSchema = z.object({
 
 export const updateEmployeeSchema = createEmployeeSchema.partial();
 
+/** A spreadsheet row. Sites are assigned in Projects & sites, never by import. */
+export const importEmployeeSchema = createEmployeeSchema.omit({ projectId: true });
+
+export type ImportEmployeeRow = z.infer<typeof importEmployeeSchema>;
+
 export const listEmployeesQuerySchema = z.object({
   type: employeeTypeSchema.optional(),
 });
