@@ -17,7 +17,10 @@ export const employees = pgTable("employees", {
   workPassType: workPassTypeEnum("work_pass_type"),
   workPassNumber: varchar("work_pass_number", { length: 50 }),
   workPassExpiry: date("work_pass_expiry"),
-  // Expiry only — the passport number is personal data we don't need to keep.
+  // Passport details (HR → Passports). Personal data: HR access only.
+  passportNumber: varchar("passport_number", { length: 50 }),
+  passportNationality: varchar("passport_nationality", { length: 100 }),
+  passportIssueDate: date("passport_issue_date"),
   passportExpiry: date("passport_expiry"),
   createdAt: timestamp("created_at").notNull().defaultNow(),
 });

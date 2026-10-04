@@ -12,6 +12,7 @@ import { ReminderLogPage } from "@/features/reminders/ReminderLogPage";
 import { EmployeesPage } from "@/features/employees/EmployeesPage";
 import { EmployeeProfilePage } from "@/features/employees/EmployeeProfilePage";
 import { WorkPassesPage } from "@/features/employees/WorkPassesPage";
+import { PassportsPage } from "@/features/employees/PassportsPage";
 import { EmployeeCertsPage } from "@/features/employee-certificates/EmployeeCertsPage";
 import { CompanyCertsPage } from "@/features/company-certificates/CompanyCertsPage";
 import { CertTypesPage } from "@/features/certification-types/CertTypesPage";
@@ -26,8 +27,10 @@ import { AuditLogPage } from "@/features/audit/AuditLogPage";
 const HR_TABS = [
   { to: "/hr/employees", label: "Employees" },
   { to: "/hr/work-passes", label: "Work passes" },
+  { to: "/hr/passports", label: "Passports" },
   { to: "/hr/office-staff-certificates", label: "Office staff certificates" },
   { to: "/hr/worker-certificates", label: "Worker certificates" },
+  { to: "/hr/renewals", label: "Renewals" },
 ];
 
 const ADMINISTRATIVE_TABS = [
@@ -36,6 +39,7 @@ const ADMINISTRATIVE_TABS = [
   { to: "/administrative/certification-types", label: "Certification types" },
   { to: "/administrative/projects", label: "Projects & sites" },
   { to: "/administrative/equipment", label: "Equipment / Machine" },
+  { to: "/administrative/renewals", label: "Renewals" },
 ];
 
 const PROCUREMENT_CATEGORIES = Object.keys(CATEGORIES) as ProcurementCategory[];
@@ -54,6 +58,7 @@ const LEGACY_REDIRECTS: Record<string, string> = {
   "/certification-types": "/administrative/certification-types",
   "/users": "/it/users",
   "/administrative/machines": "/administrative/equipment",
+  "/renewals": "/hr/renewals",
 };
 
 export function AppRoutes() {
@@ -64,7 +69,6 @@ export function AppRoutes() {
 
       <Route element={<AppLayout />}>
         <Route index element={<OverviewPage />} />
-        <Route path="/renewals" element={<RenewalsPage />} />
         <Route path="/calendar" element={<CalendarPage />} />
         <Route path="/reminders" element={<ReminderLogPage />} />
 
@@ -74,7 +78,7 @@ export function AppRoutes() {
             <RequireDepartment department="hr">
               <DepartmentLayout
                 title="HR"
-                description="Employees, work passes and employee certifications."
+                description="Employees, work passes, passports and employee certifications."
                 tabs={HR_TABS}
               />
             </RequireDepartment>
@@ -84,6 +88,8 @@ export function AppRoutes() {
           <Route path="employees" element={<EmployeesPage />} />
           <Route path="employees/:id" element={<EmployeeProfilePage />} />
           <Route path="work-passes" element={<WorkPassesPage />} />
+          <Route path="passports" element={<PassportsPage />} />
+          <Route path="renewals" element={<RenewalsPage key="hr" department="hr" />} />
           <Route
             path="office-staff-certificates"
             element={
@@ -120,6 +126,10 @@ export function AppRoutes() {
           <Route path="certification-types" element={<CertTypesPage />} />
           <Route path="projects" element={<ProjectsPage />} />
           <Route path="equipment" element={<EquipmentPage />} />
+          <Route
+            path="renewals"
+            element={<RenewalsPage key="administrative" department="administrative" />}
+          />
         </Route>
 
         <Route
