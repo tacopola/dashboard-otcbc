@@ -49,15 +49,18 @@ export async function remove(actor: Actor, id: number) {
 }
 
 /**
- * The validity period a new certificate record gets: its own override if one
- * was given, otherwise the type's default. Used by both employee and company
- * certificates when computing an expiry date.
+ * For a new certificate record: the type's name, and the validity period the
+ * record gets — its own override if one was given, otherwise the type's
+ * default. Used by both employee and company certificates.
  */
-export async function resolveValidityMonths(
+export async function resolveForRecord(
   certificationId: number,
   customValidityMonths?: number | null
-): Promise<number> {
+): Promise<{ name: string; validityMonths: number }> {
   const certType = await certificationTypeRepository.findById(certificationId);
   if (!certType) throw new BadRequestError("Invalid certificationId");
-  return customValidityMonths ?? certType.validityMonths;
+  return {
+    name: certType.name,
+    validityMonths: customValidityMonths ?? certType.validityMonths,
+  };
 }

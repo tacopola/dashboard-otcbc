@@ -18,12 +18,12 @@ export async function create(
   input: CreateCompanyCertificateInput,
   file?: UploadedFile
 ) {
-  const validityMonths = await certificationTypeService.resolveValidityMonths(
+  const certType = await certificationTypeService.resolveForRecord(
     input.certificationId,
     input.customValidityMonths
   );
-  const expiryDate = computeExpiryDate(input.issueDate, validityMonths);
-  const fileUrl = await saveUploadedFile(file);
+  const expiryDate = computeExpiryDate(input.issueDate, certType.validityMonths);
+  const fileUrl = await saveUploadedFile(file, ["company", certType.name]);
 
   const record = await companyCertificateRepository.create({
     ...input,

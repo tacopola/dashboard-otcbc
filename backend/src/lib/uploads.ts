@@ -18,11 +18,40 @@ const MIME_TYPES: Record<string, string> = {
   ".webp": "image/webp",
 };
 
-/** Stores the file under a random name and returns that name (what `file_url` holds). */
-export async function saveUploadedFile(file: UploadedFile | undefined): Promise<string | null> {
+/** "Kumar Raj" → "kumar-raj": lowercase letters, digits and dashes only. */
+function slug(text: string): string {
+  return text
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40);
+}
+
+/**
+ * Stores the file and returns its name (what `file_url` holds), readable when
+ * browsing the uploads folder: `kumar-raj_csoc_a3f9c2.pdf`. The parts say
+ * whose and what it is; the random suffix keeps two uploads from overwriting
+ * each other. The user's own file name is never used as a path.
+ */
+export async function saveUploadedFile(
+  file: UploadedFile | undefined,
+  nameParts: (string | null | undefined)[]
+): Promise<string | null> {
   if (!file || file.buffer.length === 0) return null;
   await fs.mkdir(env.UPLOADS_DIR, { recursive: true });
-  const filename = `${crypto.randomUUID()}${path.extname(file.originalName)}`;
+  const base =
+    nameParts
+      .map((p) => slug(p ?? ""))
+      .filter(Boolean)
+      .join("_") || "file";
+  const ext = path
+    .extname(file.originalName)
+    .toLowerCase()
+    .replace(/[^.a-z0-9]/g, "")
+    .slice(0, 10);
+  const filename = `${base}_${crypto.randomBytes(3).toString("hex")}${ext}`;
   await fs.writeFile(path.join(env.UPLOADS_DIR, filename), file.buffer);
   return filename;
 }
@@ -30,11 +59,12 @@ export async function saveUploadedFile(file: UploadedFile | undefined): Promise<
 /** Reads a stored upload; returns null if it's missing from disk. */
 export async function readUploadedFile(
   filename: string
-): Promise<{ data: Buffer; contentType: string } | null> {
+): Promise<{ data: Buffer; contentType: string; filename: string } | null> {
   try {
-    const data = await fs.readFile(path.join(env.UPLOADS_DIR, path.basename(filename)));
-    const ext = path.extname(filename).toLowerCase();
-    return { data, contentType: MIME_TYPES[ext] ?? "application/octet-stream" };
+    const name = path.basename(filename);
+    const data = await fs.readFile(path.join(env.UPLOADS_DIR, name));
+    const ext = path.extname(name).toLowerCase();
+    return { data, contentType: MIME_TYPES[ext] ?? "application/octet-stream", filename: name };
   } catch {
     return null;
   }

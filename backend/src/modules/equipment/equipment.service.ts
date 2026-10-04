@@ -32,7 +32,11 @@ function assertInspectionOrder(last: string | null, next: string) {
 export async function create(actor: Actor, input: CreateEquipmentInput, file?: UploadedFile) {
   await assertProjectExists(input.projectId);
   assertInspectionOrder(input.lastInspectionDate, input.nextInspectionDate);
-  const inspectionFileUrl = await saveUploadedFile(file);
+  const inspectionFileUrl = await saveUploadedFile(file, [
+    input.name,
+    input.identifier,
+    "inspection",
+  ]);
   const item = await equipmentRepository.create({ ...input, inspectionFileUrl });
   await auditService.record(actor, {
     action: "equipment.create",
@@ -57,7 +61,11 @@ export async function update(
     input.lastInspectionDate !== undefined ? input.lastInspectionDate : existing.lastInspectionDate,
     input.nextInspectionDate ?? existing.nextInspectionDate
   );
-  const inspectionFileUrl = await saveUploadedFile(file);
+  const inspectionFileUrl = await saveUploadedFile(file, [
+    input.name ?? existing.name,
+    input.identifier !== undefined ? input.identifier : existing.identifier,
+    "inspection",
+  ]);
   const item = (await equipmentRepository.update(id, {
     ...input,
     ...(inspectionFileUrl ? { inspectionFileUrl } : {}),

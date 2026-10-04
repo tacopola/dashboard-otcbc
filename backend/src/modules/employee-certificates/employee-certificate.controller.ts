@@ -33,6 +33,8 @@ export async function remove(req: Request, res: Response) {
 
 export async function downloadFile(req: Request, res: Response) {
   const { id } = idParamsSchema.parse(req.params);
-  const { data, contentType } = await employeeCertificateService.getFile(id);
+  const { data, contentType, filename } = await employeeCertificateService.getFile(id);
+  // Shown in the browser tab and used when the user saves the file.
+  res.set("Content-Disposition", `inline; filename="${filename}"`);
   res.type(contentType).send(data);
 }

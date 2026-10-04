@@ -3,10 +3,6 @@ import { roleSchema } from "../src/modules/users/user.schema";
 import { hashPassword } from "../src/modules/users/user.service";
 import * as userRepository from "../src/modules/users/user.repository";
 
-// Bootstraps accounts from the command line — in particular the first IT
-// account, since every other account is provisioned from the IT portal.
-//   npm run create-it -- "Full Name" it@company.com 'StrongPassword123!'
-//   npm run create-admin -- "Full Name" admin@company.com 'StrongPassword123!'
 async function main() {
   const [roleArg, name, email, password] = process.argv.slice(2);
   const role = roleSchema.safeParse(roleArg);
