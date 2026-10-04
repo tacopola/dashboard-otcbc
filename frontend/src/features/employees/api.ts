@@ -30,6 +30,9 @@ export interface Employee {
   workPassNumber: string | null;
   workPassExpiry: string | null;
   workPassStatus: CertStatus | null;
+  passportNumber: string | null;
+  passportNationality: string | null;
+  passportIssueDate: string | null;
   passportExpiry: string | null;
   passportStatus: CertStatus | null;
 }
@@ -48,7 +51,13 @@ export interface WorkPassInput {
   workPassType: WorkPassType | "";
   workPassNumber: string;
   workPassExpiry: string;
-  /** Blank clears it. */
+}
+
+/** Blank clears a field. */
+export interface PassportInput {
+  passportNumber: string;
+  passportNationality: string;
+  passportIssueDate: string;
   passportExpiry: string;
 }
 
@@ -77,6 +86,10 @@ export function useEmployee(id: number) {
 }
 
 export function updateWorkPass(id: number, input: WorkPassInput) {
+  return api<Employee>(`/employees/${id}`, { method: "PATCH", body: input });
+}
+
+export function updatePassport(id: number, input: PassportInput) {
   return api<Employee>(`/employees/${id}`, { method: "PATCH", body: input });
 }
 

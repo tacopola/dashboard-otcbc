@@ -101,6 +101,9 @@ export function EmployeeProfilePage() {
             <CardTitle>Passport</CardTitle>
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-4">
+            <Field label="Passport no.">{e.passportNumber ?? "—"}</Field>
+            <Field label="Nationality">{e.passportNationality ?? "—"}</Field>
+            <Field label="Issued">{e.passportIssueDate ?? "—"}</Field>
             <Field label="Expires">{e.passportExpiry ?? "Not recorded"}</Field>
             <Field label="Status">
               {e.passportStatus ? <StatusBadge status={e.passportStatus} /> : "—"}

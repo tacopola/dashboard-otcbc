@@ -105,6 +105,9 @@ jobs:
   deploy:
     name: Deploy to server
     needs: [images]
+    # Opt-in: set repository variable AUTO_DEPLOY=true once the server's runner
+    # is set up. Until then this is skipped and you deploy with ./deploy.sh.
+    if: vars.AUTO_DEPLOY == 'true'
     # A self-hosted runner installed on the server (labelled "dashboard").
     runs-on: [self-hosted, dashboard]
     # "production" environment: add yourself as a required reviewer in

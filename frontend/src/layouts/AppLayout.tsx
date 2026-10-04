@@ -2,7 +2,6 @@ import { Navigate, Outlet } from "react-router";
 import {
   BellRing,
   Building2,
-  CalendarClock,
   CalendarDays,
   LayoutDashboard,
   ShoppingCart,
@@ -13,7 +12,6 @@ import { canAccess, type Department } from "@/lib/departments";
 import { AppShell, type NavItem } from "./AppShell";
 
 const OVERVIEW: NavItem = { to: "/", label: "Overview", icon: LayoutDashboard, end: true };
-const RENEWALS: NavItem = { to: "/renewals", label: "Renewals", icon: CalendarClock };
 const CALENDAR: NavItem = { to: "/calendar", label: "Calendar", icon: CalendarDays };
 const DEPARTMENTS: { department: Department; item: NavItem }[] = [
   { department: "hr", item: { to: "/hr", label: "HR", icon: Users } },
@@ -39,7 +37,6 @@ export function AppLayout() {
   // Department tabs come from lib/departments.ts (currently: every staff role sees all).
   const nav = [
     OVERVIEW,
-    RENEWALS,
     CALENDAR,
     ...DEPARTMENTS.filter((d) => canAccess(user.role, d.department)).map((d) => d.item),
     REMINDERS,

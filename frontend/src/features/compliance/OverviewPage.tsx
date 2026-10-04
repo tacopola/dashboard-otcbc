@@ -127,9 +127,17 @@ export function OverviewPage() {
                   <CardTitle>Needs attention</CardTitle>
                   <CardDescription>The most urgent expired or expiring items.</CardDescription>
                 </div>
-                <Link to="/renewals" className="text-sm font-semibold text-primary hover:underline">
-                  All renewals →
-                </Link>
+                <div className="flex gap-4">
+                  {data.departments.map((d) => (
+                    <Link
+                      key={d.department}
+                      to={`${DEPARTMENT_LINKS[d.department]}/renewals`}
+                      className="text-sm font-semibold text-primary hover:underline"
+                    >
+                      {DEPARTMENT_LABELS[d.department]} renewals →
+                    </Link>
+                  ))}
+                </div>
               </CardHeader>
               <CardContent className="p-0">
                 <ComplianceItemsTable

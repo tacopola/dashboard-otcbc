@@ -39,7 +39,19 @@ export async function getById(id: number) {
   return withStatuses(employee);
 }
 
-function assertValid(values: { workPassType?: string | null; workPassExpiry?: string | null }) {
+function assertValid(values: {
+  workPassType?: string | null;
+  workPassExpiry?: string | null;
+  passportIssueDate?: string | null;
+  passportExpiry?: string | null;
+}) {
+  if (
+    values.passportIssueDate &&
+    values.passportExpiry &&
+    values.passportIssueDate > values.passportExpiry
+  ) {
+    throw new BadRequestError("Passport issue date must be before its expiry");
+  }
   if (values.workPassType === "local" && values.workPassExpiry) {
     throw new BadRequestError("Local (citizen / PR) employees have no work pass expiry");
   }

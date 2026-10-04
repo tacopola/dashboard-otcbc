@@ -51,7 +51,6 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
     workPassType: "",
     workPassNumber: "",
     workPassExpiry: "",
-    passportExpiry: "",
   });
   const [error, setError] = useState<string | null>(null);
 
@@ -104,12 +103,6 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
           header: "Status",
           value: (e) => (e.workPassStatus ? statusLabel(e.workPassStatus) : null),
         },
-        { header: "Passport expiry", value: (e) => e.passportExpiry, width: 16 },
-        {
-          header: "Passport status",
-          value: (e) => (e.passportStatus ? statusLabel(e.passportStatus) : null),
-          width: 16,
-        },
       ]),
     ]);
   }
@@ -120,7 +113,6 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
       workPassType: e.workPassType ?? "",
       workPassNumber: e.workPassNumber ?? "",
       workPassExpiry: e.workPassExpiry ?? "",
-      passportExpiry: e.passportExpiry ?? "",
     });
   }
 
@@ -210,14 +202,13 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                 <TableHead>Pass no.</TableHead>
                 <TableHead>Expires</TableHead>
                 <TableHead>Status</TableHead>
-                <TableHead>Passport expiry</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={8} className="py-8 text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
                     No employees match this filter.
                   </TableCell>
                 </TableRow>
@@ -269,14 +260,6 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                       />
                     </TableCell>
                     <TableCell />
-                    <TableCell>
-                      <Input
-                        aria-label="Passport expiry"
-                        type="date"
-                        value={form.passportExpiry}
-                        onChange={(ev) => setForm({ ...form, passportExpiry: ev.target.value })}
-                      />
-                    </TableCell>
                     <TableCell className="space-x-2 text-right">
                       <Button size="sm" disabled={isPending} onClick={() => handleSave(e.id)}>
                         Save
@@ -303,14 +286,6 @@ export function WorkPassesTable({ employees }: { employees: Employee[] }) {
                     </TableCell>
                     <TableCell>
                       {e.workPassStatus ? <StatusBadge status={e.workPassStatus} /> : "—"}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
-                      {e.passportExpiry ?? "—"}
-                      {e.passportStatus && e.passportStatus !== "valid" && (
-                        <span className="ml-2">
-                          <StatusBadge status={e.passportStatus} />
-                        </span>
-                      )}
                     </TableCell>
                     <TableCell className="text-right">
                       <Button size="sm" variant="soft" onClick={() => startEdit(e)}>

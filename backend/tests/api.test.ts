@@ -758,6 +758,27 @@ describe.skipIf(!enabled)("API", async () => {
       ).toEqual([]);
     });
 
+    it("records passport details, issue date before expiry", async () => {
+      const res = await hr
+        .patch(`/api/employees/${employeeId}`)
+        .send({
+          passportNumber: " E1234567X ",
+          passportNationality: "Bangladesh",
+          passportIssueDate: "2010-01-01",
+        })
+        .expect(200);
+      expect(res.body).toMatchObject({
+        passportNumber: "E1234567X",
+        passportNationality: "Bangladesh",
+        passportIssueDate: "2010-01-01",
+        passportExpiry: "2020-01-01",
+      });
+      expect(
+        (await hr.patch(`/api/employees/${employeeId}`).send({ passportIssueDate: "2021-01-01" }))
+          .body.error
+      ).toBe("Passport issue date must be before its expiry");
+    });
+
     it("passports appear in Renewals and get reminder emails", async () => {
       const items = (await hr.get("/api/compliance/items?kinds=passport").expect(200)).body as {
         id: number;
