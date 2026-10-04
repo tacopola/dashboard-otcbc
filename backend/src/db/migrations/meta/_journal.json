@@ -99,6 +99,13 @@
       "when": 1791123804690,
       "tag": "0013_passport_details",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1791125001006,
+      "tag": "0014_nric_fin",
+      "breakpoints": true
     }
   ]
 }
