@@ -55,10 +55,17 @@ main() {
   compose pull backend frontend
   compose up -d
 
-  echo "==> Checking the backend started"
-  sleep 10
+  echo "==> Checking the backend started (up to 90s)"
+  STARTED=""
+  for _ in $(seq 18); do
+    sleep 5
+    if compose logs backend --since 3m | grep -q "Listening"; then
+      STARTED=1
+      break
+    fi
+  done
   compose ps
-  if compose logs backend --since 2m | grep -q "Listening"; then
+  if [ -n "$STARTED" ]; then
     docker image prune -f > /dev/null
     echo "==> Done: $TAG is live"
   else
