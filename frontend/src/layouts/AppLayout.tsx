@@ -14,7 +14,7 @@ import { AppShell, type NavItem } from "./AppShell";
 const OVERVIEW: NavItem = { to: "/", label: "Overview", icon: LayoutDashboard, end: true };
 const CALENDAR: NavItem = { to: "/calendar", label: "Calendar", icon: CalendarDays };
 const DEPARTMENTS: { department: Department; item: NavItem }[] = [
-  { department: "hr", item: { to: "/hr", label: "HR", icon: Users } },
+  { department: "hr", item: { to: "/hr", label: "Human Resource", icon: Users } },
   {
     department: "administrative",
     item: { to: "/administrative", label: "Administrative", icon: Building2 },

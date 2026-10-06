@@ -79,7 +79,7 @@ export function AppRoutes() {
           element={
             <RequireDepartment department="hr">
               <DepartmentLayout
-                title="HR"
+                title="Human Resource"
                 description="Employees, work passes, passports and employee certifications."
                 tabs={HR_TABS}
               />

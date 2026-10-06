@@ -169,8 +169,8 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
         <CardHeader>
           <CardTitle>Provision an account</CardTitle>
           <CardDescription>
-            Admin accounts use the Administrative department, HR accounts the HR department. IT
-            accounts can only use this portal.
+            Admin accounts use the Administrative department, HR accounts the Human Resource
+            department. IT accounts can only use this portal.
           </CardDescription>
         </CardHeader>
         <CardContent>

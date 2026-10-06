@@ -7,7 +7,7 @@ export const CERTIFICATE_IMPORT_COLUMNS: ImportColumn[] = [
     key: "employee",
     required: true,
     example: "Tan Wei Ming",
-    hint: "Exactly as in HR → Employees",
+    hint: "Exactly as in Human Resource → Employees",
   },
   {
     header: "Certification",
