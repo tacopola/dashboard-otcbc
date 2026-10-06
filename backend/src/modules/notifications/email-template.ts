@@ -171,7 +171,7 @@ export function htmlFor(tier: NotificationTier, item: ReminderItem): string {
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
                 <tr>
                   <td style="font-family:${FONT}; font-size:15px; font-weight:700; color:#FFFFFF; letter-spacing:0.02em;">
-                    OTCBC CERTIFICATION TRACKER
+                    OTCBC Tracking System
                   </td>
                   <td align="right" style="font-family:${FONT}; font-size:10px; font-weight:600; color:rgba(255,255,255,0.85); letter-spacing:0.06em;">
                     ${COMPANY_NAME.toUpperCase()}
@@ -226,7 +226,7 @@ export function htmlFor(tier: NotificationTier, item: ReminderItem): string {
           <tr>
             <td style="padding:20px 32px; border-top:1px solid ${LINE}; background:${PAPER};">
               <p style="font-family:${FONT}; font-size:12px; line-height:1.6; color:${MUTED}; margin:0;">
-                Automated reminder from OTCBC Certification Tracker on behalf of ${COMPANY_NAME}. Sign in to review or renew this record.
+                Automated reminder from OTCBC Tracking System on behalf of ${COMPANY_NAME}. Sign in to review or renew this record.
               </p>
             </td>
           </tr>
