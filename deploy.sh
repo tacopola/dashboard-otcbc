@@ -76,7 +76,7 @@ main() {
     echo "==> Done: $TAG is live"
   else
     echo "!!  Backend did not report 'Listening'. Check: docker compose logs backend"
-    echo "    Roll back with: ./deploy.sh <previous-sha>   (backups are in ${BACKUP_DIR:-backups})"
+    echo "    Roll back with: ./deploy.sh <previous-sha>   (backup is in ${BACKUP_DIR:-backups}/pre-deploy)"
     exit 1
   fi
 }

@@ -53,8 +53,9 @@ setup and the maintenance schedule. In short:
   for that commit (so a commit whose checks failed can't be deployed), backs up, and restarts.
   Run it with an older SHA to roll back. With repository variable `AUTO_DEPLOY=true`, a
   self-hosted runner (label `dashboard`) runs it after you approve the `production` environment.
-- **Backups:** `./backup.sh [label]` saves the database and the uploaded files to `backups/`
-  (or `BACKUP_DIR`), keeping the newest 30 per label. Restore steps are in the script's header.
+- **Backups:** `./backup.sh [label]` saves the database and the uploaded files to
+  `backups/<label>/` (or `BACKUP_DIR/<label>/`): `manual` by default, `daily` from cron,
+  `pre-deploy` from `deploy.sh`. The newest 30 in each folder are kept. Restore steps are in the script's header.
   Schedule it daily with cron and copy `backups/` off the server.
 - **Local build:** `docker compose up -d --build` still builds everything from source.
 
