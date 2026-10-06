@@ -62,7 +62,8 @@ export function RenewalsPage({ department }: { department: Department }) {
             onDownload={() =>
               downloadComplianceItems(
                 `${department === "hr" ? "HR" : "administrative"} renewals next ${within} days`,
-                selection.rowsToExport(all, visible, itemKey)
+                selection.rowsToExport(all, visible, itemKey),
+                { includeSite: false }
               )
             }
           />
@@ -79,6 +80,7 @@ export function RenewalsPage({ department }: { department: Department }) {
           <ComplianceItemsTable
             items={visible}
             showDepartment={false}
+            showSite={false}
             selection={selection}
             emptyMessage={`Nothing expires in the next ${within} days.`}
           />
