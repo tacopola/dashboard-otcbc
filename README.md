@@ -49,9 +49,13 @@ setup and the maintenance schedule. In short:
 - **CI** (`.github/workflows/ci-cd.yml`) runs every check on each pull request.
 - **Images:** after a merge to `main`, CI builds the images and pushes them to GHCR
   (`ghcr.io/tacopola/dashboard-otcbc-{backend,frontend}`, tagged with the commit SHA and `latest`).
-- **Deploy:** on the server, `./deploy.sh [sha]` updates the checkout, backs up the database,
-  pulls the images, and restarts. Run it with an older SHA to roll back. A self-hosted runner
-  (label `dashboard`) can run it automatically after you approve the `production` environment.
+- **Deploy:** on the server, `./deploy.sh [sha]` updates the checkout, pulls the images CI built
+  for that commit (so a commit whose checks failed can't be deployed), backs up, and restarts.
+  Run it with an older SHA to roll back. With repository variable `AUTO_DEPLOY=true`, a
+  self-hosted runner (label `dashboard`) runs it after you approve the `production` environment.
+- **Backups:** `./backup.sh [label]` saves the database and the uploaded files to `backups/`
+  (or `BACKUP_DIR`), keeping the newest 30 per label. Restore steps are in the script's header.
+  Schedule it daily with cron and copy `backups/` off the server.
 - **Local build:** `docker compose up -d --build` still builds everything from source.
 
 For staff importing data, see `docs/Excel-Import-Guide.pdf`.
