@@ -44,8 +44,7 @@ npm run dev                        # app on http://localhost:5173 (proxies /api 
 
 **Frontend** (`cd frontend`): `npm run dev`, `build` (writes `dist/`), `typecheck`, `lint`.
 
-**Production:** see **`docs/NAS-Deployment-and-Maintenance-Guide.pdf`** for the full
-setup and the maintenance schedule. In short:
+**Production:**
 - **CI** (`.github/workflows/ci-cd.yml`) runs every check on each pull request.
 - **Images:** after a merge to `main`, CI builds the images and pushes them to GHCR
   (`ghcr.io/tacopola/dashboard-otcbc-{backend,frontend}`, tagged with the commit SHA and `latest`).
@@ -58,8 +57,6 @@ setup and the maintenance schedule. In short:
   `pre-deploy` from `deploy.sh`. The newest 30 in each folder are kept. Restore steps are in the script's header.
   Schedule it daily with cron and copy `backups/` off the server.
 - **Local build:** `docker compose up -d --build` still builds everything from source.
-
-For staff importing data, see `docs/Excel-Import-Guide.pdf`.
 
 **Tests:** unit tests always run. The API integration tests in `backend/tests/` run only
 when `TEST_DATABASE_URL` points at a **disposable, migrated** database. They create and
@@ -82,7 +79,7 @@ backend/
 │   │   ├── auth/                    staff + IT sign-in, logout, current user
 │   │   ├── users/                   account provisioning (IT only)
 │   │   ├── audit/                   audit log of sign-ins and changes (IT only)
-│   │   ├── employees/               people tracked, incl. site + work pass (HR)
+│   │   ├── employees/               people tracked, incl. work pass + passport (HR)
 │   │   ├── employee-certificates/   certificate records per employee (HR)
 │   │   ├── certification-types/     the catalog, table: certifications (Administrative)
 │   │   ├── company-certificates/    certificates held by the company (Administrative)
@@ -129,11 +126,14 @@ Each module declares its role rules in its routes file with `requireRole(...)`.
 
 There are three roles and two sign-in pages:
 
-- **`/login`, the main app:** for `admin` and `hr`. The sidebar has Overview, Renewals,
+- **`/login`, the main app:** for `admin` and `hr`. The sidebar has Overview, Calendar,
   the department tabs, and the Reminder log.
-  - **HR** contains Employees, Work passes, Office staff certificates, and Worker certificates.
+  - **HR** contains Employees, Office staff work passes, Worker work passes, Passports,
+    Office staff certificates, Worker certificates, and Renewals (employee certificates,
+    work passes, passports).
   - **Administrative** contains All certificates, Company certificates, Certification types,
-    Projects & sites, and Equipment / Machine.
+    Projects & sites, Equipment / Machine, and Renewals (company certificates, equipment
+    inspections). An employee can be assigned to several projects at once.
   - **Procurement** contains Architectural, Structural, Mechanical, and Electrical. Each is a
     purchase register (request → approved → ordered → delivered). Totals are in S$; an item
     is flagged late when it's still open after its required-by date.
@@ -143,7 +143,7 @@ There are three roles and two sign-in pages:
 
 **Department access** is defined in one map, `DEPARTMENT_ROLES`, in
 `backend/src/lib/departments.ts` (which enforces it) and `frontend/src/lib/departments.ts`
-(which shows/hides tabs). Overview, Renewals, and the Reminder log only show departments
+(which shows/hides tabs). Overview, Calendar, and the Reminder log only show departments
 the role can access.
 
 > **Temporary: combined staff view.** For the client demo, `admin` and `hr` both get
@@ -153,15 +153,16 @@ the role can access.
 
 | | admin | hr | it |
 |---|---|---|---|
-| Overview, Renewals, Reminder log, HR, Administrative, Procurement | ✓ | ✓ (temporary, see above) | |
+| Overview, Calendar, Reminder log, HR, Administrative, Procurement | ✓ | ✓ (temporary, see above) | |
 | User accounts, audit log | | | ✓ |
 
 IT can't deactivate, delete, or change the role of its own account. Nobody can remove the
 last active IT account.
 
 Reminder emails go to every active admin and HR account. They cover employee and company
-certificates, equipment inspections, and work passes, and are sent at 30, 14, and 7 days
-before expiry and on expiry. Equipment and work passes are renewed by updating their date;
+certificates, equipment inspections, work passes, and passports, and are sent at 30, 14, and
+7 days before expiry and on expiry. Equipment, work passes and passports are renewed by
+updating their date;
 the reminder log is keyed by expiry date, so a renewal starts a fresh round of reminders.
 
 ### Security
@@ -180,11 +181,11 @@ the reminder log is keyed by expiry date, so a renewal starts a fresh round of r
 
 ### Employee profile, passports and calendar
 
-- **Profile** (`/hr/employees/:id`, opened by clicking a name): details, site, work pass,
-  passport, and every certificate. **Print / Save as PDF** uses the browser's print, which
+- **Profile** (`/hr/employees/:id`, opened by clicking a name): details, sites, work pass
+  (NRIC/FIN, work permit), passport, and every certificate. **Print / Save as PDF** uses the browser's print, which
   hides the sidebar and buttons.
-- **Passport:** only the expiry date is stored, not the number. It goes through the same
-  expiry rules (Renewals, Overview, reminder emails) as work passes.
+- **Passports** (HR → Passports): number, nationality, issue and expiry dates. Expiry goes
+  through the same rules (Renewals, Overview, reminder emails) as work passes.
 - **Calendar** (`/calendar`): a month view of every expiry, inspection, and open
   procurement required-by date, filterable by type. Click a day to list its items.
 
@@ -234,7 +235,7 @@ All responses are JSON. Errors are always `{ "error": string, "details"?: [...] 
 | GET | `/api/procurement/summary` | procurement dept | `{ open, late, openValue }` for the Overview |
 | GET | `/api/employees/:id` | HR dept | one employee (profile page) |
 | POST | `/api/employees/import`, `/api/employee-certificates/import`, `/api/equipment/import` | as the module | `{ rows: [...] }`, max 2000; all-or-nothing |
-| GET/POST | `/api/employees` | HR dept | `?type=office_staff\|worker`; includes site + work pass |
+| GET/POST | `/api/employees` | HR dept | `?type=office_staff\|worker`; includes `projects`, work pass, passport |
 | PATCH/DELETE | `/api/employees/:id` | HR dept | delete cascades to certificate records |
 | GET/POST | `/api/employee-certificates` | HR dept | `?employeeType=`; POST is multipart (`file` optional) |
 | DELETE | `/api/employee-certificates/:id` | HR dept | |
@@ -245,6 +246,7 @@ All responses are JSON. Errors are always `{ "error": string, "details"?: [...] 
 | GET | `/api/company-certificates/:id/file` | Administrative dept | |
 | GET | `/api/projects` | admin, hr | with headcount, non-compliant workers, equipment counts |
 | POST/PATCH/DELETE | `/api/projects[/:id]` | Administrative dept | delete unassigns employees/equipment |
+| POST, DELETE | `/api/projects/:id/employees[/:employeeId]` | Administrative dept | assign / remove a worker; POST body `{ employeeId }` |
 | GET/POST, PATCH/DELETE | `/api/equipment[/:id]` | Administrative dept | POST/PATCH multipart (inspection certificate `file`) |
 | GET | `/api/equipment/:id/file` | Administrative dept | |
 | GET | `/api/compliance/summary` | admin, hr | Overview data, scoped by role |

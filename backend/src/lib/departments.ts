@@ -22,7 +22,7 @@ export function canAccess(role: Role, department: Department): boolean {
 }
 
 /** Records with an expiry date, by the department that owns them. */
-export type ComplianceKind =
+type ComplianceKind =
   | "employee_certificate"
   | "company_certificate"
   | "equipment_inspection"

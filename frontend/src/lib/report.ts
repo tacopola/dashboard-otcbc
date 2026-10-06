@@ -1,5 +1,5 @@
 /** A spreadsheet column: header text and how to read the cell from a row. */
-export interface ReportColumn<T> {
+interface ReportColumn<T> {
   header: string;
   value: (row: T) => string | number | null | undefined;
   /** In characters; defaults to fit the header. */

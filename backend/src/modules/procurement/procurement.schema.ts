@@ -8,7 +8,7 @@ export const procurementCategorySchema = z.enum([
   "electrical",
 ]);
 
-export const procurementStatusSchema = z.enum([
+const procurementStatusSchema = z.enum([
   "requested",
   "approved",
   "ordered",

@@ -4,12 +4,7 @@ import { rowErrors, sheetRow } from "../../lib/import";
 import type { Actor } from "../../lib/session";
 import * as auditService from "../audit/audit.service";
 import * as employeeRepository from "./employee.repository";
-import type {
-  CreateEmployeeInput,
-  EmployeeType,
-  ImportEmployeeRow,
-  UpdateEmployeeInput,
-} from "./employee.schema";
+import type { CreateEmployeeInput, EmployeeType, UpdateEmployeeInput } from "./employee.schema";
 
 type ProjectRef = { id: number; code: string; name: string };
 
@@ -113,7 +108,7 @@ export async function remove(actor: Actor, id: number) {
 }
 
 /** Bulk create from a spreadsheet. Names must be unique so certificates can be matched to them. */
-export async function importMany(actor: Actor, rows: ImportEmployeeRow[]) {
+export async function importMany(actor: Actor, rows: CreateEmployeeInput[]) {
   const taken = new Set((await employeeRepository.list()).map((e) => e.name.trim().toLowerCase()));
   const errors: string[] = [];
   rows.forEach((row, i) => {

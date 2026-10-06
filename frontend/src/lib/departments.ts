@@ -10,7 +10,7 @@ export type Department = "hr" | "administrative" | "procurement";
  * department. To go back to per-department access, set `administrative` to
  * ["admin"] (and `procurement` as agreed) here AND in the backend file.
  */
-export const DEPARTMENT_ROLES: Record<Department, Role[]> = {
+const DEPARTMENT_ROLES: Record<Department, Role[]> = {
   hr: ["admin", "hr"],
   administrative: ["admin", "hr"],
   procurement: ["admin", "hr"],

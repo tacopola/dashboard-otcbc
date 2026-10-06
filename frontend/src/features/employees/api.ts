@@ -41,7 +41,7 @@ export interface Employee {
   passportStatus: CertStatus | null;
 }
 
-export interface EmployeeInput {
+interface EmployeeInput {
   name: string;
   /** Blank clears the field. */
   department: string;
@@ -51,7 +51,7 @@ export interface EmployeeInput {
 }
 
 export interface WorkPassInput {
-  /** "" = citizen/PR, no pass. */
+  /** "" = not recorded. */
   workPassType: WorkPassType | "";
   nricFin: string;
   finExpiry: string;

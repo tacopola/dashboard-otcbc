@@ -3,7 +3,7 @@ import { optionalIsoDate, optionalText } from "../../lib/validation";
 
 export const employeeTypeSchema = z.enum(["office_staff", "worker"]);
 
-export const workPassTypeSchema = z.enum(["work_permit", "s_pass", "employment_pass", "local"]);
+const workPassTypeSchema = z.enum(["work_permit", "s_pass", "employment_pass", "local"]);
 
 // employeeType has a DB-level default (for the migration backfill on existing
 // rows), but every *new* employee must explicitly pick office_staff or worker.
@@ -27,11 +27,6 @@ export const createEmployeeSchema = z.object({
 });
 
 export const updateEmployeeSchema = createEmployeeSchema.partial();
-
-/** A spreadsheet row. Sites are assigned in Projects & sites, never by import. */
-export const importEmployeeSchema = createEmployeeSchema;
-
-export type ImportEmployeeRow = z.infer<typeof importEmployeeSchema>;
 
 export const listEmployeesQuerySchema = z.object({
   type: employeeTypeSchema.optional(),
