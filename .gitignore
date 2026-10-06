@@ -39,3 +39,5 @@ uploads-test/
 
 # deploy.sh database backups (on servers)
 backups/
+# HTTPS certificates when CERTS_DIR isn't set
+certs/
