@@ -17,7 +17,7 @@ export const KIND_PLURALS: Record<ComplianceKind, string> = {
 };
 
 export const DEPARTMENT_LABELS: Record<Department, string> = {
-  hr: "HR",
+  hr: "Human Resource",
   administrative: "Administrative",
 };
 

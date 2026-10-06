@@ -61,7 +61,7 @@ export function RenewalsPage({ department }: { department: Department }) {
             totalCount={visible.length}
             onDownload={() =>
               downloadComplianceItems(
-                `${department === "hr" ? "HR" : "administrative"} renewals next ${within} days`,
+                `${department === "hr" ? "human resource" : "administrative"} renewals next ${within} days`,
                 selection.rowsToExport(all, visible, itemKey),
                 { includeSite: false }
               )
