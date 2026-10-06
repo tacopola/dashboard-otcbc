@@ -9,7 +9,7 @@ import {
 import type { ComplianceItem, ComplianceKind } from "../api";
 import { KIND_LABELS } from "../labels";
 
-export interface ItemFilterState {
+interface ItemFilterState {
   search: string;
   kind: ComplianceKind | "all";
   status: string;

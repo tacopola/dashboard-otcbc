@@ -13,7 +13,7 @@ export const employees = pgTable("employees", {
   // doesn't need a manual backfill — the create-employee API still requires
   // an explicit choice for every new employee (see employee.schema.ts).
   employeeType: employeeTypeEnum("employee_type").notNull().default("worker"),
-  // Null for citizens/PRs, who need no work pass.
+  // "local" for citizens/PRs (no pass); null = not recorded yet.
   workPassType: workPassTypeEnum("work_pass_type"),
   // NRIC (citizen / PR, no expiry) or FIN (foreigners, expires with their card).
   nricFin: varchar("nric_fin", { length: 20 }),

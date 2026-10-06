@@ -7,7 +7,7 @@ export type Role = "admin" | "hr" | "it";
 /** Roles that use the main app; `it` uses the separate IT portal. */
 export const STAFF_ROLES: Role[] = ["admin", "hr"];
 
-/** What the session JWT carries. Unchanged from the Next.js version so existing sessions stay valid. */
+/** What the session JWT carries. */
 export interface SessionUser {
   id: number;
   email: string;

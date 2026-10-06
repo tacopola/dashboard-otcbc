@@ -38,7 +38,7 @@ export function tiersDueForDays(days: number): NotificationTier[] {
 interface ReminderSource {
   rows: (ReminderItem & { id: number })[];
   // Certificate records never change their expiry date, so their logs key on
-  // (record, tier). Equipment and work passes are renewed in place, so theirs
+  // (record, tier). Equipment, work passes and passports are renewed in place, so theirs
   // also key on the expiry date — a renewal starts a fresh round of reminders.
   keyedByExpiry: boolean;
   listSent: (ids: number[]) => Promise<{ id: number; tier: string; expiryDate?: string }[]>;
@@ -130,7 +130,7 @@ async function sendToAll(recipients: string[], tier: NotificationTier, item: Rem
 }
 
 /**
- * Finds employee/company certificates, equipment inspections and work passes
+ * Finds employee/company certificates, equipment inspections, work passes and passports
  * that have reached a 30/14/7-day or expiry milestone, and emails every
  * admin/HR account — skipping any tier already sent for that record.
  */
@@ -177,13 +177,6 @@ export async function runDailyExpiryCheck() {
   await notificationRepository.refreshAllStatuses();
   return runExpiryNotificationScan();
 }
-
-export type ReminderLogKind =
-  | "employee_certificate"
-  | "company_certificate"
-  | "equipment_inspection"
-  | "work_pass"
-  | "passport";
 
 /** Most recent reminders sent, newest first, for departments the role can access. */
 export async function listRecentlySent(role: Role, limit = 200) {

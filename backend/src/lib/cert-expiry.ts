@@ -5,7 +5,7 @@
 export type CertStatus = "valid" | "expiring_soon" | "expired";
 
 /** A record is "expiring soon" within this many days of its expiry date. */
-export const EXPIRING_SOON_DAYS = 30;
+const EXPIRING_SOON_DAYS = 30;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 

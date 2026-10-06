@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { optionalIsoDate, optionalText } from "../../lib/validation";
 
-export const projectStatusSchema = z.enum(["active", "on_hold", "completed"]);
+const projectStatusSchema = z.enum(["active", "on_hold", "completed"]);
 
 export const createProjectSchema = z.object({
   code: z.string().trim().min(1).max(50),

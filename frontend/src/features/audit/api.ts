@@ -13,7 +13,7 @@ export interface AuditEntry {
   createdAt: string;
 }
 
-export interface AuditQuery {
+interface AuditQuery {
   q?: string;
   /** Prefix, e.g. "user." */
   action?: string;

@@ -6,7 +6,7 @@ import * as complianceRepository from "./compliance.repository";
 import type { ComplianceKind, ListComplianceItemsQuery } from "./compliance.schema";
 
 /** Anything with an expiry date, in one shape for the Overview/Renewals tables. */
-export interface ComplianceItem {
+interface ComplianceItem {
   kind: ComplianceKind;
   id: number;
   department: Department;

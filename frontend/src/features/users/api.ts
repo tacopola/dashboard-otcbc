@@ -14,7 +14,7 @@ export interface UserAccount {
   createdAt: string;
 }
 
-export interface NewUserInput {
+interface NewUserInput {
   name: string;
   email: string;
   role: Role;

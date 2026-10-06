@@ -8,7 +8,7 @@ export interface CertType {
   validityMonths: number;
 }
 
-export interface CertTypeInput {
+interface CertTypeInput {
   name: string;
   /** Blank clears the field. */
   issuingBody: string;

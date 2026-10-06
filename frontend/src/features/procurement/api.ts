@@ -66,7 +66,7 @@ export interface ProcurementInput {
   notes: string;
 }
 
-export interface ProcurementSummary {
+interface ProcurementSummary {
   open: number;
   late: number;
   openValue: number;

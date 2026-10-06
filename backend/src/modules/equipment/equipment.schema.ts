@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { isoDate, optionalId, optionalIsoDate, optionalText } from "../../lib/validation";
 
-export const equipmentCategorySchema = z.enum([
+const equipmentCategorySchema = z.enum([
   "lifting",
   "earthmoving",
   "vehicle",

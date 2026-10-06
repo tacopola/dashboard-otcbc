@@ -2,7 +2,7 @@ import type { Actor } from "../../lib/session";
 import * as auditRepository from "./audit.repository";
 import type { ListAuditLogQuery } from "./audit.schema";
 
-export interface AuditEntry {
+interface AuditEntry {
   /** Dotted verb, e.g. "user.create", "auth.login_failed". */
   action: string;
   entityType?: string;
