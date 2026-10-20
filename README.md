@@ -62,6 +62,10 @@ npm run dev                        # app on http://localhost:5173 (proxies /api 
   then set `DOMAIN=<domain>` and `CERTS_DIR=/etc/letsencrypt` in the root `.env`, and
   `COOKIE_SECURE=true` + `APP_URL=https://<domain>` in `backend/.env`. nginx then serves
   HTTPS, redirects HTTP to it, and sends HSTS. Without `DOMAIN` it serves plain HTTP.
+- **Several apps on one server:** run a reverse proxy (e.g. Caddy) on ports 80/443 that routes
+  each subdomain to its app and handles HTTPS. Here: no `DOMAIN`, `HTTP_PORT=127.0.0.1:8081`
+  (and `HTTPS_PORT=127.0.0.1:8444` so 443 stays free), and `REAL_IP_FROM=172.16.0.0/12` so
+  nginx trusts the visitor IP the proxy forwards (the sign-in rate limit is per visitor IP).
 
 **Tests:** unit tests always run. The API integration tests in `backend/tests/` run only
 when `TEST_DATABASE_URL` points at a **disposable, migrated** database. They create and
