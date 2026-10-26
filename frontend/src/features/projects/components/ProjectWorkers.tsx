@@ -17,7 +17,7 @@ import { addWorker, projectsKey, removeWorker, type Project } from "../api";
 
 const TYPE_LABELS = { office_staff: "Office staff", worker: "Worker" } as const;
 
-/** The workers deployed to one project, with assign / remove. */
+// Workers on one project, with add and remove
 export function ProjectWorkers({
   project,
   employees,

@@ -36,7 +36,7 @@ const emptyForm: PassportInput = {
   passportExpiry: "",
 };
 
-/** Passport details and expiry for every employee; edit a row to record or renew one. */
+// Passports for all employees. Edit a row to add or renew
 export function PassportsTable({ employees }: { employees: Employee[] }) {
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();

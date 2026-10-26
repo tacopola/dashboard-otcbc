@@ -5,7 +5,7 @@ import type { EmployeeType } from "./employee.schema";
 
 type NewEmployee = typeof employees.$inferInsert;
 
-// The projects / sites each employee is deployed to.
+// Include each employee's projects
 const withProjects = {
   projectLinks: {
     columns: {},
@@ -21,7 +21,7 @@ export function list(filter: { type?: EmployeeType } = {}) {
   });
 }
 
-/** One employee with their sites — for the profile page. */
+// One employee with their projects (profile page)
 export function findWithProjects(id: number) {
   return db.query.employees.findFirst({ where: eq(employees.id, id), with: withProjects });
 }
@@ -31,7 +31,7 @@ export async function findById(id: number) {
   return row;
 }
 
-/** One INSERT for all rows: either every row is created or none is. */
+// One insert, so it's all or nothing
 export function createMany(values: NewEmployee[]) {
   return db.insert(employees).values(values).returning({ id: employees.id });
 }

@@ -14,5 +14,5 @@ export const twoFactorSchema = z.object({
     .pipe(z.string().regex(/^\d{6}$/)),
 });
 
-/** The main app (admin/HR) and the IT portal have separate sign-in pages. */
+// The main app and the IT portal have separate login pages
 export type Portal = "staff" | "it";

@@ -23,7 +23,7 @@ const COPY = {
   },
 } as const;
 
-/** Sign-in page for the main app (admin/HR) or the IT portal. */
+// Login page for the main app or the IT portal
 export function LoginPage({ portal = "staff" }: { portal?: "staff" | "it" }) {
   const { data: user, isPending } = useCurrentUser();
   if (isPending) return null;

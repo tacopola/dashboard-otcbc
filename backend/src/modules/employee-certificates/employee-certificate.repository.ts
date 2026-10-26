@@ -5,7 +5,7 @@ import type { EmployeeType } from "../employees/employee.schema";
 
 type NewEmployeeCertificate = typeof employeeCertifications.$inferInsert;
 
-/** Records with their certification type, optionally only for one kind of employee. */
+// Records with their type, optionally for one employee type
 export function listWithCertification(
   filter: { employeeType?: EmployeeType; employeeId?: number } = {}
 ) {
@@ -36,7 +36,7 @@ export async function findById(id: number) {
   return row;
 }
 
-/** One INSERT for all rows: either every row is created or none is. */
+// One insert, so it's all or nothing
 export function createMany(values: NewEmployeeCertificate[]) {
   return db
     .insert(employeeCertifications)

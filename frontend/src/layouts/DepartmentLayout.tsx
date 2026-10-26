@@ -1,7 +1,7 @@
 import { Outlet } from "react-router";
 import { PageHeader, type PageTab } from "@/components/shared/PageHeader";
 
-/** A department (HR, Administrative, ...): title + sub-tabs, then the selected tab's page. */
+// Department page: title, tabs, then the selected tab
 export function DepartmentLayout({
   title,
   description,

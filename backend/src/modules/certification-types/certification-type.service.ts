@@ -34,7 +34,7 @@ export async function update(actor: Actor, id: number, input: UpdateCertificatio
   return certType;
 }
 
-/** Also removes every employee/company record of this type (ON DELETE CASCADE). */
+// Also deletes every record of this type
 export async function remove(actor: Actor, id: number) {
   const existing = await certificationTypeRepository.findById(id);
   if (!existing || !(await certificationTypeRepository.remove(id))) {
@@ -48,11 +48,7 @@ export async function remove(actor: Actor, id: number) {
   });
 }
 
-/**
- * For a new certificate record: the type's name, and the validity period the
- * record gets — its own override if one was given, otherwise the type's
- * default. Used by both employee and company certificates.
- */
+// Name and validity for a new record (its own override or the type's default)
 export async function resolveForRecord(
   certificationId: number,
   customValidityMonths?: number | null

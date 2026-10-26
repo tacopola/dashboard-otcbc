@@ -5,23 +5,23 @@ import { WORK_PASS_LABELS } from "../notifications/notification.service";
 import * as complianceRepository from "./compliance.repository";
 import type { ComplianceKind, ListComplianceItemsQuery } from "./compliance.schema";
 
-/** Anything with an expiry date, in one shape for the Overview/Renewals tables. */
+// Anything with an expiry date, in one shape
 interface ComplianceItem {
   kind: ComplianceKind;
   id: number;
   department: Department;
   title: string;
-  /** Employee name, "Company", or the equipment identifier. */
+  // Employee name, "Company" or the equipment id
   holder: string | null;
   projectName: string | null;
-  /** Set for employee certificates and work passes. */
+  // For employee certificates and work passes
   employeeType: "office_staff" | "worker" | null;
   expiryDate: string;
   daysLeft: number;
   status: CertStatus;
 }
 
-/** Kinds owned by a department the role can access (lib/departments.ts). */
+// Kinds this role can see
 function visibleKinds(role: Role): ComplianceKind[] {
   return (Object.keys(KIND_DEPARTMENT) as ComplianceKind[]).filter((k) =>
     canAccess(role, KIND_DEPARTMENT[k])
@@ -120,7 +120,7 @@ function tally(items: ComplianceItem[]) {
   };
 }
 
-/** Everything the Overview page shows, scoped to what the role can see. */
+// Data for the Overview page
 export async function summary(role: Role) {
   const kinds = visibleKinds(role);
   const [items, counts] = await Promise.all([loadItems(kinds), complianceRepository.headcounts()]);
@@ -135,7 +135,7 @@ export async function summary(role: Role) {
     counts: canAccess(role, "administrative") ? counts : { employees: counts.employees },
     departments,
     byKind,
-    // Already sorted by expiry date: the most urgent first.
+    // Already sorted, most urgent first
     attention: items.filter((i) => i.status !== "valid").slice(0, 10),
   };
 }

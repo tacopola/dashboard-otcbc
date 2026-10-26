@@ -1,9 +1,6 @@
 import { useState } from "react";
 
-/**
- * Checkbox selection for a table. `visibleKeys` are the rows currently shown
- * (after filters); "select all" applies to those.
- */
+// Checkbox selection for a table. visibleKeys are the rows shown now
 export function useRowSelection<K extends string | number>(visibleKeys: K[]) {
   const [selected, setSelected] = useState<Set<K>>(() => new Set());
 
@@ -31,14 +28,11 @@ export function useRowSelection<K extends string | number>(visibleKeys: K[]) {
       });
     },
     clear: () => setSelected(new Set()),
-    /** Number of ticked rows (for tables whose rows aren't all loaded, e.g. paginated). */
+    // How many rows are ticked
     size: selected.size,
     allVisibleSelected,
     someVisibleSelected,
-    /**
-     * What a download should contain: the selected rows if any are selected
-     * (even if a filter now hides them), otherwise everything currently shown.
-     */
+    // Rows to download: the ticked ones (even if filtered out), or everything shown
     rowsToExport<T>(all: T[], visible: T[], keyOf: (row: T) => K): T[] {
       const picked = all.filter((row) => selected.has(keyOf(row)));
       return picked.length > 0 ? picked : visible;

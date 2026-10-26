@@ -1,6 +1,5 @@
 #!/bin/sh
-# Runs as root only long enough to make the uploads folder writable by the
-# app user, then starts the app as the unprivileged "node" user.
+# Fix the uploads folder owner as root, then run the app as the "node" user
 set -e
 UPLOADS="${UPLOADS_DIR:-/app/uploads}"
 mkdir -p "$UPLOADS"

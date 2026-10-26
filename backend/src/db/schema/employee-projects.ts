@@ -2,8 +2,7 @@ import { index, integer, pgTable, primaryKey, timestamp } from "drizzle-orm/pg-c
 import { employees } from "./employees";
 import { projects } from "./projects";
 
-// Which employees are deployed to which projects / sites. An employee can be
-// on several projects at once; each pair appears once.
+// Which employees are on which projects (one person can be on several)
 export const employeeProjects = pgTable(
   "employee_projects",
   {

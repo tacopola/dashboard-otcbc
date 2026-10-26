@@ -1,19 +1,19 @@
 import { downloadReport, sheet } from "./report";
 
-/** One column of an import template. */
+// One column in an import template
 export interface ImportColumn {
   header: string;
-  /** Field name sent to the API. */
+  // Field name sent to the API
   key: string;
   required?: boolean;
-  /** Shown in the template's instructions sheet, e.g. allowed values. */
+  // Shown in the instructions sheet, e.g. allowed values
   hint?: string;
   example: string;
-  /** Turn the cell text into the API value (e.g. "Work Permit" → "work_permit"). */
+  // Turns the cell text into the API value, e.g. "Work Permit" -> "work_permit"
   parse?: (text: string) => unknown;
 }
 
-/** Template: one example row + an instructions sheet listing every column. */
+// Template with one example row and an instructions sheet
 export function downloadTemplate(name: string, columns: ImportColumn[]) {
   return downloadReport(`${name} import template`, [
     sheet(
@@ -35,10 +35,10 @@ export function downloadTemplate(name: string, columns: ImportColumn[]) {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Excel date cell or text ("2026-01-31", "31/01/2026") → "YYYY-MM-DD"; anything else unchanged. */
+// Excel date or text ("2026-01-31", "31/01/2026") -> "YYYY-MM-DD"
 function cellText(value: unknown): string {
   if (value instanceof Date) {
-    // read-excel-file returns Excel dates as UTC midnight.
+    // Excel dates come in as UTC midnight
     return `${value.getUTCFullYear()}-${pad(value.getUTCMonth() + 1)}-${pad(value.getUTCDate())}`;
   }
   const text = String(value ?? "").trim();
@@ -51,7 +51,7 @@ export interface ParsedImport {
   errors: string[];
 }
 
-/** Reads the first sheet; row 1 must be the template's headers. */
+// Reads the first sheet. Row 1 must be the template's headers
 export async function readImportFile(file: File, columns: ImportColumn[]): Promise<ParsedImport> {
   const { readSheet } = await import("read-excel-file/browser");
   const data = await readSheet(file);
@@ -66,7 +66,7 @@ export async function readImportFile(file: File, columns: ImportColumn[]): Promi
     };
   }
 
-  // Ignore blank rows at the end of the sheet (Excel often keeps formatting there).
+  // Skip empty rows at the end (Excel often leaves some)
   const isBlank = (row: unknown[]) => row.every((cell) => cellText(cell) === "");
   while (body.length && isBlank(body[body.length - 1])) body.pop();
 
@@ -84,7 +84,8 @@ export async function readImportFile(file: File, columns: ImportColumn[]): Promi
   return { rows, errors };
 }
 
-/** Case-insensitive label → value lookup for choice columns; unknown text is passed through for the API to reject. */
+// Label -> value for choice columns (case-insensitive).
+// Unknown text is passed on so the API rejects it
 export function choice(options: Record<string, string>) {
   const byLabel = new Map(
     Object.entries(options).flatMap(([value, label]) => [

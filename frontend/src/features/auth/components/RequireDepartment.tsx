@@ -2,10 +2,8 @@ import { Navigate } from "react-router";
 import { canAccess, type Department } from "@/lib/departments";
 import { useSessionUser } from "../api";
 
-/**
- * Hides a department from roles that can't use it. This is a UX guard only —
- * the API enforces the same rule on every request.
- */
+// Hides a department from roles that can't use it.
+// The API checks this too, this is just for the UI
 export function RequireDepartment({
   department,
   children,

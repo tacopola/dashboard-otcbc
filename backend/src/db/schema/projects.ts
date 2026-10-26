@@ -1,7 +1,7 @@
 import { pgTable, serial, varchar, date, timestamp } from "drizzle-orm/pg-core";
 import { projectStatusEnum } from "./enums";
 
-// Construction projects / sites that workers and equipment are deployed to.
+// Projects / sites
 export const projects = pgTable("projects", {
   id: serial("id").primaryKey(),
   code: varchar("code", { length: 50 }).notNull().unique(),

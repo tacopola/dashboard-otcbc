@@ -114,7 +114,7 @@ export function EmployeeCertsTable({
   const selection = useRowSelection(groups.map((g) => g.employee.id));
   const keyOf = (e: Employee) => e.id;
 
-  /** Selected employees (or everyone shown) and each of their certificate records. */
+  // Selected employees (or everyone shown) with their certificates
   function download() {
     const people = selection.rowsToExport(
       employees,
@@ -190,7 +190,7 @@ export function EmployeeCertsTable({
       } catch (err) {
         setError(errorMessage(err));
       }
-      // Refresh even after a partial failure: earlier entries may have saved.
+      // Refresh even if some failed, the earlier ones may have saved
       await refresh();
     });
   }

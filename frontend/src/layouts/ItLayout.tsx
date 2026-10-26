@@ -9,7 +9,7 @@ const NAV: NavItem[] = [
   { to: "/it/audit-log", label: "Audit log", icon: ScrollText },
 ];
 
-/** The IT portal: IT accounts only, with their own sign-in page. */
+// IT portal layout (IT accounts only)
 export function ItLayout() {
   const { data: user, isPending } = useCurrentUser();
 

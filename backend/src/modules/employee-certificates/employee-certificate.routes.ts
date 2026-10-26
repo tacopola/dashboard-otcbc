@@ -3,7 +3,7 @@ import { requireDepartment } from "../../middleware/auth.middleware";
 import { singleFileUpload } from "../../middleware/upload.middleware";
 import * as employeeCertificateController from "./employee-certificate.controller";
 
-// Employee certificate records belong to the HR department.
+// HR department
 const router = Router();
 router.use(requireDepartment("hr"));
 

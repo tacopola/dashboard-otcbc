@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { db } from "../../db";
 import { certifications } from "../../db/schema";
 
-// The table is called `certifications`; in the app these are "certification types".
+// The table is "certifications", the app calls them certification types
 type NewCertificationType = typeof certifications.$inferInsert;
 
 export function list() {

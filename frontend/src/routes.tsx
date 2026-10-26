@@ -50,7 +50,7 @@ const PROCUREMENT_TABS = PROCUREMENT_CATEGORIES.map((c) => ({
   label: CATEGORIES[c].label,
 }));
 
-// Pre-department URLs, kept so old bookmarks still land somewhere sensible.
+// Old URLs, kept so bookmarks still work
 const LEGACY_REDIRECTS: Record<string, string> = {
   "/employees": "/hr/employees",
   "/office-staff-certificates": "/hr/office-staff-certificates",

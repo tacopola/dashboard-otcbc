@@ -70,7 +70,7 @@ function RoleSelect({
   );
 }
 
-/** IT's account provisioning: create, edit, deactivate, reset passwords, delete. */
+// IT manages accounts here: create, edit, deactivate, reset, delete
 export function UsersTable({ users }: { users: UserAccount[] }) {
   const me = useSessionUser();
   const queryClient = useQueryClient();

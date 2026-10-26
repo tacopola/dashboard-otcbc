@@ -20,7 +20,7 @@ export function useCompanyCertificates() {
   });
 }
 
-/** Multipart: certificationId, issueDate, optional customValidityMonths and file. */
+// Multipart form, can include a file
 export function createCompanyCertificate(data: FormData) {
   return api<CompanyCertificate>("/company-certificates", { method: "POST", body: data });
 }

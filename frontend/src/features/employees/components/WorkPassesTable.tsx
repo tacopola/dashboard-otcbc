@@ -49,7 +49,7 @@ const emptyForm: WorkPassInput = {
   workPassExpiry: "",
 };
 
-/** Work Permit / S Pass / EP for one group of employees; citizens/PRs have none. */
+// Work passes for one group. Citizens/PRs don't have one
 export function WorkPassesTable({ employees, title }: { employees: Employee[]; title: string }) {
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();

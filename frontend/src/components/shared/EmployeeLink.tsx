@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 
-/** An employee's name, linking to their profile page. */
+// Employee name that links to their profile
 export function EmployeeLink({ id, name }: { id: number; name: string }) {
   return (
     <Link

@@ -99,7 +99,7 @@ function StatusSelect({
   );
 }
 
-/** One trade's purchases: request → approve → order → deliver. */
+// Purchases for one trade: request, approve, order, deliver
 export function ProcurementTable({
   category,
   items,

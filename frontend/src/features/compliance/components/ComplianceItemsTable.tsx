@@ -14,7 +14,7 @@ import type { RowSelection } from "@/lib/useRowSelection";
 import type { ComplianceItem } from "../api";
 import { DEPARTMENT_LABELS, KIND_LABELS, pageFor } from "../labels";
 
-/** Certificates, inspections and work passes in one list, most urgent first. */
+// Certificates, inspections and passes in one list, most urgent first
 export const itemKey = (item: ComplianceItem) => `${item.kind}-${item.id}`;
 
 export function ComplianceItemsTable({
@@ -28,7 +28,7 @@ export function ComplianceItemsTable({
   showDepartment?: boolean;
   showSite?: boolean;
   emptyMessage?: string;
-  /** Adds row checkboxes (for downloads). */
+  // Adds row checkboxes
   selection?: RowSelection<string>;
 }) {
   const cols = 5 + Number(showDepartment) + Number(showSite) + Number(Boolean(selection));

@@ -9,7 +9,7 @@ import {
   type ParsedImport,
 } from "@/lib/spreadsheetImport";
 
-/** "rows.3.email" → "Row 5 (Email): …" using the template's headers. */
+// "rows.3.email" -> "Row 5 (Email): ..."
 function describeApiError(err: unknown, columns: ImportColumn[]): string[] {
   if (!(err instanceof ApiError) || err.details.length === 0) return [errorMessage(err)];
   return err.details.slice(0, 15).map((d) => {
@@ -28,10 +28,8 @@ export function ImportButton({ onClick }: { onClick: () => void }) {
   );
 }
 
-/**
- * Download the template, choose a filled .xlsx, preview, then import.
- * The API imports all rows or none.
- */
+// Download template, pick a filled .xlsx, preview, then import.
+// The API imports all rows or none
 export function ImportPanel({
   open,
   onClose,
@@ -43,7 +41,7 @@ export function ImportPanel({
   open: boolean;
   onClose: () => void;
   className?: string;
-  /** e.g. "employees" — used in the template file name and messages. */
+  // e.g. "employees", used in the file name and messages
   name: string;
   columns: ImportColumn[];
   onImport: (rows: Record<string, unknown>[]) => Promise<{ imported: number }>;

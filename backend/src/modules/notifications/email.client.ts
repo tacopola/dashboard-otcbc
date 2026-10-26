@@ -1,8 +1,6 @@
 import { env } from "../../config/env";
 
-// Sent over Resend's HTTPS API rather than SMTP — cloud providers commonly
-// block outbound SMTP ports (25/465/587) by default on new droplets, but
-// plain HTTPS on 443 is never restricted.
+// Uses Resend's HTTPS API because many hosts block SMTP ports
 export async function sendEmail(params: {
   to: string;
   subject: string;

@@ -11,10 +11,8 @@ import { PROJECT_STATUS_LABELS, type Project } from "./api";
 
 const TYPE_LABELS = { office_staff: "Office staff", worker: "Worker" } as const;
 
-/**
- * Everything configured for the given projects — workers and their
- * certificates/work passes, equipment / machines, and procurement — one sheet each.
- */
+// Excel report for the chosen projects: workers, their certificates,
+// equipment and procurement, one sheet each
 export async function downloadProjectReport(projects: Project[], role: Role) {
   const ids = new Set(projects.map((p) => p.id));
   const codeOf = new Map(projects.map((p) => [p.id, p.code]));
@@ -29,7 +27,7 @@ export async function downloadProjectReport(projects: Project[], role: Role) {
 
   const onSite = <T extends { projectId: number | null }>(rows: T[]) =>
     rows.filter((r) => r.projectId !== null && ids.has(r.projectId));
-  // An employee can be on several projects: list the selected ones they're on.
+  // Show which of the chosen projects each employee is on
   const sitesOf = (e: Employee) =>
     e.projects
       .filter((p) => ids.has(p.id))

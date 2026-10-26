@@ -7,10 +7,10 @@ import {
 } from "@/components/ui/select";
 import type { Project } from "../api";
 
-// Radix Select can't use "" as an item value, so "no site" is a sentinel.
+// Radix Select can't use "" as a value, so "no site" uses this
 const NONE = "none";
 
-/** Site picker for employees and equipment. `value` is a project id, or "" for none. */
+// Site picker. value is a project id, or "" for none
 export function ProjectSelect({
   id,
   projects,

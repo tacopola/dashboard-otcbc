@@ -46,7 +46,7 @@ export function useComplianceSummary() {
   });
 }
 
-/** `within`: days ahead (expired always included); omit for everything. */
+// within = days ahead (expired always included), leave out for all
 export function useComplianceItems(options: { within?: number; kinds?: ComplianceKind[] } = {}) {
   const params = new URLSearchParams();
   if (options.within !== undefined) params.set("within", String(options.within));

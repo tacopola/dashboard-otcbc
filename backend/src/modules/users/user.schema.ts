@@ -11,7 +11,7 @@ export const createUserSchema = z.object({
   password,
 });
 
-// Password changes go through the dedicated reset endpoint.
+// Passwords are changed through reset-password
 export const updateUserSchema = createUserSchema.omit({ password: true }).partial();
 
 export const resetPasswordSchema = z.object({ password });

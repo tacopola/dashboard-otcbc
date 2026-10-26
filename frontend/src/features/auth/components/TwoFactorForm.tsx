@@ -7,7 +7,7 @@ import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/api";
 import { useAuthActions, type TwoFactorStep } from "../api";
 
-/** IT sign-in step 2: scan the QR (first time only), then enter the 6-digit code. */
+// IT login step 2: scan the QR (first time), then enter the code
 export function TwoFactorForm({ step, onRestart }: { step: TwoFactorStep; onRestart: () => void }) {
   const navigate = useNavigate();
   const { verifyItCode } = useAuthActions();

@@ -9,7 +9,7 @@ import type { CreateCompanyCertificateInput } from "./company-certificate.schema
 
 export async function list() {
   const records = await companyCertificateRepository.listWithCertification();
-  // The stored status is only refreshed by the daily cron; recompute on read.
+  // The saved status only updates daily, so work it out again here
   return records.map((r) => ({ ...r, status: computeStatus(r.expiryDate) }));
 }
 

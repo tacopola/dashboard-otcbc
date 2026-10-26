@@ -7,8 +7,7 @@ import { currentUserKey } from "@/features/auth/api";
 import { AppRoutes } from "./routes";
 import "./index.css";
 
-// A 401 while loading data means the session expired or was revoked: drop
-// the cached user so AppLayout sends them back to /login.
+// A 401 means the session ended, so clear the user and AppLayout goes back to /login
 function handleUnauthorized(err: unknown) {
   if (err instanceof ApiError && err.status === 401) {
     queryClient.setQueryData(currentUserKey, null);

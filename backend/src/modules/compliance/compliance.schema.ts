@@ -9,10 +9,9 @@ export const complianceKindSchema = z.enum([
 ]);
 
 export const listComplianceItemsQuerySchema = z.object({
-  // Only items expiring within this many days (expired items always included).
-  // Omit for everything.
+  // Only items expiring within this many days (expired ones always included)
   within: z.coerce.number().int().min(0).max(3650).optional(),
-  // Comma-separated subset of kinds, e.g. "employee_certificate,company_certificate".
+  // Comma separated kinds
   kinds: z
     .string()
     .optional()

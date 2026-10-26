@@ -1,8 +1,7 @@
 import "dotenv/config";
 import { z } from "zod";
 
-// Every environment variable the server reads, validated once at startup so a
-// misconfigured deploy fails immediately instead of on the first request.
+// Check all env vars at startup so a bad config fails right away
 const envSchema = z.object({
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   PORT: z.coerce.number().int().positive().default(3000),
@@ -11,7 +10,7 @@ const envSchema = z.object({
 
   JWT_SECRET: z.string().min(1, "JWT_SECRET must be set"),
   JWT_EXPIRES_IN: z.string().default("7d"),
-  // Secure cookies unless explicitly disabled (local HTTP development).
+  // Cookies are secure unless set to "false" (local http)
   COOKIE_SECURE: z
     .string()
     .optional()

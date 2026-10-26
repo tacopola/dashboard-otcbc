@@ -11,15 +11,14 @@ import {
 import { equipmentCategoryEnum } from "./enums";
 import { projects } from "./projects";
 
-// Plant & equipment that needs periodic inspection (e.g. lifting equipment
-// must be examined by an authorised examiner every 12 months).
+// Equipment / machines that need regular inspection
 export const equipment = pgTable(
   "equipment",
   {
     id: serial("id").primaryKey(),
     name: varchar("name", { length: 255 }).notNull(),
     category: equipmentCategoryEnum("category").notNull(),
-    // Serial number, vehicle registration, or the company's asset tag.
+    // Serial no., vehicle plate or asset tag
     identifier: varchar("identifier", { length: 100 }),
     projectId: integer("project_id").references(() => projects.id, { onDelete: "set null" }),
     lastInspectionDate: date("last_inspection_date"),

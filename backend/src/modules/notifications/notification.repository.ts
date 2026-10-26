@@ -22,16 +22,13 @@ const STATUS_CASE = sql`
   end::cert_status
 `;
 
-/**
- * Recomputes and persists `status` on every employee_certifications and
- * company_certificates row, in a single statement each.
- */
+// Update the saved status of every certificate
 export async function refreshAllStatuses() {
   await db.execute(sql`update employee_certifications set status = ${STATUS_CASE}`);
   await db.execute(sql`update company_certificates set status = ${STATUS_CASE}`);
 }
 
-// --- What could be due -------------------------------------------------------
+// What could be due
 
 export function listEmployeeCertificatesForScan() {
   return db
@@ -80,7 +77,7 @@ export function listWorkPassesForScan() {
     .where(isNotNull(employees.workPassExpiry));
 }
 
-// --- What was already sent ---------------------------------------------------
+// What was already sent
 
 export async function listSentForEmployeeCertificates(ids: number[]) {
   if (ids.length === 0) return [];
@@ -155,7 +152,7 @@ export async function listSentForWorkPasses(ids: number[]) {
     .where(inArray(workPassNotificationLog.employeeId, ids));
 }
 
-// --- Recording a send ----------------------------------------------------------
+// Save a sent reminder
 
 export async function logEmployeeCertificate(id: number, tier: NotificationTier) {
   await db
@@ -185,7 +182,7 @@ export async function logWorkPass(id: number, expiryDate: string, tier: Notifica
     .onConflictDoNothing();
 }
 
-// --- Reminder history (for the Reminder log page) ------------------------------
+// History for the Reminder log page
 
 export async function listRecentlySent(limit: number) {
   const [employeeCerts, companyCerts, equipmentRows, workPasses, passports] = await Promise.all([

@@ -23,7 +23,7 @@ export function useEmployeeCertificates(employeeType: EmployeeType) {
   });
 }
 
-/** One employee's records (profile page). */
+// One employee's records (profile page)
 export function useEmployeeCertificatesFor(employeeId: number) {
   return useQuery({
     queryKey: [...employeeCertificatesKey, "employee", employeeId],
@@ -31,7 +31,7 @@ export function useEmployeeCertificatesFor(employeeId: number) {
   });
 }
 
-/** Multipart: employeeId, certificationId, issueDate, optional customValidityMonths and file. */
+// Multipart form, can include a file
 export function createEmployeeCertificate(data: FormData) {
   return api<EmployeeCertificate>("/employee-certificates", { method: "POST", body: data });
 }

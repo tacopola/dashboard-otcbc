@@ -5,14 +5,13 @@ export const employeeTypeSchema = z.enum(["office_staff", "worker"]);
 
 const workPassTypeSchema = z.enum(["work_permit", "s_pass", "employment_pass", "local"]);
 
-// employeeType has a DB-level default (for the migration backfill on existing
-// rows), but every *new* employee must explicitly pick office_staff or worker.
+// New employees must pick office_staff or worker
 export const createEmployeeSchema = z.object({
   name: z.string().trim().min(1).max(255),
   department: optionalText(),
   email: optionalText().pipe(z.email().max(255).nullable()),
   employeeType: employeeTypeSchema,
-  // Blank = citizen/PR, no work pass.
+  // Blank = not recorded
   workPassType: z
     .preprocess((v) => (v === "" ? null : v), workPassTypeSchema.nullish())
     .transform((v) => v ?? null),

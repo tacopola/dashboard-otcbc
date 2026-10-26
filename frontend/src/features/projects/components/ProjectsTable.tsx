@@ -71,7 +71,7 @@ export function ProjectsTable({
   const [workersOpenId, setWorkersOpenId] = useState<number | null>(null);
 
   async function refresh() {
-    // Deleting a site unassigns its employees and equipment / machines.
+    // Deleting a site unassigns its employees and equipment
     await Promise.all(
       [projectsKey, employeesKey, equipmentKey, complianceKey].map((queryKey) =>
         queryClient.invalidateQueries({ queryKey })

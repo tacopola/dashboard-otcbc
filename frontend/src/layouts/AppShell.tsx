@@ -9,7 +9,7 @@ export interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
-  /** Only highlight on an exact URL match (for "/"-style home links). */
+  // Only highlight on an exact match (for "/")
   end?: boolean;
 }
 
@@ -29,7 +29,7 @@ const roleLabels: Record<CurrentUser["role"], string> = {
   it: "IT",
 };
 
-/** Sidebar + content frame shared by the main app and the IT portal. */
+// Sidebar + page frame, used by the main app and the IT portal
 export function AppShell({
   user,
   nav,
@@ -39,9 +39,9 @@ export function AppShell({
 }: {
   user: CurrentUser;
   nav: NavItem[];
-  /** Small caption under the logo, e.g. "IT portal". */
+  // Small text under the logo, e.g. "IT portal"
   portalLabel?: string;
-  /** Where signing out lands. */
+  // Where to go after logging out
   loginPath: string;
   children: React.ReactNode;
 }) {

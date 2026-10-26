@@ -53,7 +53,7 @@ const emptyForm = {
   employeeType: "worker" as EmployeeType,
 };
 
-// Sites are assigned from Administrative → Projects & sites, not here.
+// Sites are assigned in Administrative > Projects & sites
 export function EmployeesTable({ employees }: { employees: Employee[] }) {
   const queryClient = useQueryClient();
   const [importOpen, setImportOpen] = useState(false);
@@ -100,8 +100,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
   }
 
   async function refresh() {
-    // Deleting an employee also removes their certificate records, and site
-    // headcounts/compliance depend on who is deployed where.
+    // Deleting an employee also deletes their certificates and affects site counts
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: employeesKey }),
       queryClient.invalidateQueries({ queryKey: employeeCertificatesKey }),

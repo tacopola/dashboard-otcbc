@@ -3,7 +3,7 @@ import { requireDepartment } from "../../middleware/auth.middleware";
 import { singleFileUpload } from "../../middleware/upload.middleware";
 import * as equipmentController from "./equipment.controller";
 
-// Equipment / machines belong to the Administrative department.
+// Admin department
 const router = Router();
 router.use(requireDepartment("administrative"));
 

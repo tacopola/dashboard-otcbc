@@ -21,7 +21,7 @@ export interface Project {
 export interface ProjectInput {
   code: string;
   name: string;
-  /** Blank clears these. */
+  // Blank clears these
   location: string;
   client: string;
   startDate: string;
@@ -53,7 +53,7 @@ export function deleteProject(id: number) {
   return api(`/projects/${id}`, { method: "DELETE" });
 }
 
-/** Deploy an employee to a project/site (they can be on several at once). */
+// Add an employee to a project
 export function addWorker(projectId: number, employeeId: number) {
   return api(`/projects/${projectId}/employees`, { method: "POST", body: { employeeId } });
 }

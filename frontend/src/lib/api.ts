@@ -1,20 +1,17 @@
-/** A non-2xx response from the API. `message` is the server's `{ error }` text. */
+// Error from the API. message is the server's { error }
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
-    /** Validation errors: `{ path: "rows.3.email", message }` per bad field. */
+    // Validation errors, one per bad field
     public readonly details: { path: string; message: string }[] = []
   ) {
     super(message);
   }
 }
 
-/**
- * Thin fetch wrapper for the Express API. Same-origin, so the httpOnly session
- * cookie is sent automatically. Plain objects are sent as JSON; FormData
- * (used for file uploads) is sent as multipart.
- */
+// Small fetch wrapper. The session cookie is sent automatically.
+// Objects go as JSON, FormData as multipart (file uploads)
 export async function api<T = void>(
   path: string,
   options: { method?: string; body?: unknown } = {}
@@ -37,7 +34,7 @@ export async function api<T = void>(
   return res.json() as Promise<T>;
 }
 
-/** User-facing message for a failed request. */
+// Message to show for a failed request
 export function errorMessage(err: unknown): string {
   return err instanceof Error ? err.message : "Something went wrong";
 }

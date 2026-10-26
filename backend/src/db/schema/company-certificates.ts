@@ -2,9 +2,7 @@ import { pgTable, serial, text, integer, date, timestamp, index } from "drizzle-
 import { certStatusEnum } from "./enums";
 import { certifications } from "./certifications";
 
-// Certificates that belong to the company itself, not any one employee
-// (business licenses, insurance, site permits, ISO certifications, etc.) —
-// same tracking model as employee_certifications, just with no employee.
+// Certificates owned by the company (licences, insurance, permits, ISO)
 export const companyCertificates = pgTable(
   "company_certificates",
   {

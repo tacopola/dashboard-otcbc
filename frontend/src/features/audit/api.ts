@@ -15,7 +15,7 @@ export interface AuditEntry {
 
 interface AuditQuery {
   q?: string;
-  /** Prefix, e.g. "user." */
+  // Prefix, e.g. "user."
   action?: string;
   limit: number;
   offset: number;
@@ -37,7 +37,7 @@ export function useAuditLog(query: AuditQuery) {
   });
 }
 
-/** Every entry matching the filters, fetched page by page (the API caps a page at 200). */
+// All entries for the filters, page by page (max 200 per page)
 export async function fetchAllAuditEntries(filters: Pick<AuditQuery, "q" | "action">) {
   const all: AuditEntry[] = [];
   for (let offset = 0; ; offset += 200) {

@@ -1,7 +1,7 @@
-# Build the SPA, then serve it with nginx, which also proxies /api to the backend.
+# Build the React app, then serve it with nginx (which also proxies /api)
 FROM node:24.22.1-alpine AS build
 WORKDIR /app
-# Same npm major that generated package-lock.json (npm 10 misreads its optional esbuild binaries).
+# npm 11, same as the lock file (npm 10 breaks the esbuild install)
 RUN npm install -g npm@11
 COPY package.json package-lock.json ./
 RUN npm ci

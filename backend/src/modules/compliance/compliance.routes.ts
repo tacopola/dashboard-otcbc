@@ -3,7 +3,7 @@ import { requireRole } from "../../middleware/auth.middleware";
 import { STAFF_ROLES } from "../../lib/session";
 import * as complianceController from "./compliance.controller";
 
-// Read-only views across departments; the service scopes results by role.
+// Read-only, results depend on the user's role
 const router = Router();
 router.use(requireRole(...STAFF_ROLES));
 

@@ -3,7 +3,7 @@ import { downloadReport, sheet } from "@/lib/report";
 import type { ComplianceItem } from "./api";
 import { DEPARTMENT_LABELS, KIND_LABELS } from "./labels";
 
-/** Certificates / inspections / work passes, as shown on Renewals and All certificates. */
+// Excel export for Renewals and All certificates
 export function downloadComplianceItems(
   name: string,
   items: ComplianceItem[],

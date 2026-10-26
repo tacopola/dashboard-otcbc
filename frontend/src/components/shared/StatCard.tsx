@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
-/** One headline number on an overview page. */
+// One big number on an overview page
 export function StatCard({
   label,
   value,

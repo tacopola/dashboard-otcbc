@@ -24,14 +24,14 @@ function Checkbox({
       aria-label={label}
       checked={checked}
       onChange={onChange}
-      // Rows that expand on click shouldn't toggle when the box is ticked.
+      // Don't expand the row when the checkbox is clicked
       onClick={(e) => e.stopPropagation()}
       className="h-4 w-4 cursor-pointer rounded-sm border-border align-middle accent-primary"
     />
   );
 }
 
-/** Header cell: select / deselect every row currently shown. */
+// Header checkbox: select or clear all rows shown
 export function SelectAllHead<K extends string | number>({
   selection,
   className = "",

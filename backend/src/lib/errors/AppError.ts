@@ -1,8 +1,5 @@
-/**
- * Expected, user-facing failures. Services throw these; the error middleware
- * turns them into `{ error: message }` with the matching HTTP status.
- * Anything that isn't an AppError is treated as an unexpected 500.
- */
+// Errors we expect. The error middleware sends them as { error } with this status.
+// Anything else becomes a 500
 export class AppError extends Error {
   constructor(
     public readonly statusCode: number,

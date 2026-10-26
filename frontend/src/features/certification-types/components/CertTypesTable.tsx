@@ -59,7 +59,7 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
   }
 
   async function refresh() {
-    // Records show their type's name, and deleting a type removes its records.
+    // Deleting a type also deletes its records
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: certTypesKey }),
       queryClient.invalidateQueries({ queryKey: employeeCertificatesKey }),

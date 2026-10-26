@@ -2,14 +2,10 @@ import type { Role } from "@/features/auth/api";
 
 export type Department = "hr" | "administrative" | "procurement";
 
-/**
- * Which staff roles see each department in the sidebar — mirrors
- * backend/src/lib/departments.ts, which is what actually enforces access.
- *
- * TEMPORARY — combined view for the client demo: every staff role gets every
- * department. To go back to per-department access, set `administrative` to
- * ["admin"] (and `procurement` as agreed) here AND in the backend file.
- */
+// Which roles see each department in the sidebar.
+// The backend (backend/src/lib/departments.ts) is what really controls access.
+// TEMPORARY: for the demo every staff role sees every department.
+// To split them again, change it here and in the backend file
 const DEPARTMENT_ROLES: Record<Department, Role[]> = {
   hr: ["admin", "hr"],
   administrative: ["admin", "hr"],

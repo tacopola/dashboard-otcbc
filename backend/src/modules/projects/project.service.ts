@@ -51,7 +51,7 @@ export async function update(actor: Actor, id: number, input: UpdateProjectInput
   return project;
 }
 
-/** Employees and equipment on the site are unassigned (ON DELETE SET NULL), not deleted. */
+// Workers and equipment on the site are unassigned, not deleted
 export async function remove(actor: Actor, id: number) {
   const existing = await projectRepository.findById(id);
   if (!existing || !(await projectRepository.remove(id))) {
@@ -75,7 +75,7 @@ async function projectAndEmployee(projectId: number, employeeId: number) {
   return { project, employee };
 }
 
-/** Deploys an employee to this project (they can be on several projects at once). */
+// Add an employee to this project
 export async function addEmployee(actor: Actor, projectId: number, employeeId: number) {
   const { project, employee } = await projectAndEmployee(projectId, employeeId);
   if (!(await projectRepository.addEmployee(projectId, employeeId))) {

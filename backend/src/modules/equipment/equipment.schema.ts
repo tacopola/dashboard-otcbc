@@ -10,7 +10,7 @@ const equipmentCategorySchema = z.enum([
   "other",
 ]);
 
-// Sent as multipart/form-data (it can carry the inspection certificate).
+// Sent as multipart (it can have the inspection certificate)
 export const createEquipmentSchema = z.object({
   name: z.string().trim().min(1).max(255),
   category: equipmentCategorySchema,
@@ -21,7 +21,7 @@ export const createEquipmentSchema = z.object({
   notes: optionalText(2000),
 });
 
-/** A spreadsheet row: the site is given by project code. */
+// Import row: the site is given by project code
 export const importEquipmentSchema = createEquipmentSchema
   .omit({ projectId: true })
   .extend({ site: optionalText(50) });

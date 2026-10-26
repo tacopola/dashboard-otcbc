@@ -20,7 +20,7 @@ import { AuditTable } from "./components/AuditTable";
 
 const PAGE_SIZE = 50;
 
-// Action prefixes the log can be filtered by.
+// Action filters
 const CATEGORIES = [
   { value: "all", label: "All activity" },
   { value: "auth.", label: "Sign-ins" },
@@ -45,7 +45,7 @@ export function AuditLogPage() {
     offset: page * PAGE_SIZE,
   });
   const total = log.data?.total ?? 0;
-  // Ticks can span pages; changing the filters clears them (see onChange below).
+  // Ticks stay across pages, changing a filter clears them
   const selection = useRowSelection((log.data?.entries ?? []).map((e) => e.id));
 
   async function download() {

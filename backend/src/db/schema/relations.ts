@@ -9,8 +9,7 @@ import { employeeCertifications } from "./employee-certifications";
 import { companyCertificates } from "./company-certificates";
 import { notificationLog, companyNotificationLog } from "./notification-logs";
 
-// Kept in one file (rather than next to each table) so the table files never
-// import each other in a cycle. Used for `db.query.*.findMany({ with: ... })`.
+// All relations live here so the table files don't import each other
 
 export const employeesRelations = relations(employees, ({ many }) => ({
   certifications: many(employeeCertifications),

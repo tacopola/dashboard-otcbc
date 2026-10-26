@@ -4,7 +4,7 @@ import type { CertStatus } from "@/components/shared/StatusBadge";
 
 export type EmployeeType = "office_staff" | "worker";
 
-/** "local" = Singapore citizen / PR: no pass, so no number or expiry. */
+// "local" = citizen/PR, no pass
 export type WorkPassType = "work_permit" | "s_pass" | "employment_pass" | "local";
 
 export const WORK_PASS_LABELS: Record<WorkPassType, string> = {
@@ -14,7 +14,7 @@ export const WORK_PASS_LABELS: Record<WorkPassType, string> = {
   local: "Local (SG citizen / PR)",
 };
 
-/** Label for an employee's pass type; blank means nobody has recorded it yet. */
+// Pass type label, "Not recorded" if empty
 export const workPassLabel = (type: WorkPassType | null) =>
   type ? WORK_PASS_LABELS[type] : "Not recorded";
 
@@ -24,13 +24,13 @@ export interface Employee {
   department: string | null;
   email: string | null;
   employeeType: EmployeeType;
-  /** Projects / sites they're deployed to — can be several at once. */
+  // Can be on several projects
   projects: { id: number; code: string; name: string }[];
   workPassType: WorkPassType | null;
-  /** NRIC (citizen / PR) or FIN. */
+  // NRIC or FIN
   nricFin: string | null;
   finExpiry: string | null;
-  /** Shown as "Work permit no." / "Work permit expiry". */
+  // Shown as work permit no. and expiry
   workPassNumber: string | null;
   workPassExpiry: string | null;
   workPassStatus: CertStatus | null;
@@ -43,15 +43,15 @@ export interface Employee {
 
 interface EmployeeInput {
   name: string;
-  /** Blank clears the field. */
+  // Blank clears it
   department: string;
-  /** Blank clears the field. */
+  // Blank clears it
   email: string;
   employeeType: EmployeeType;
 }
 
 export interface WorkPassInput {
-  /** "" = not recorded. */
+  // "" = not recorded
   workPassType: WorkPassType | "";
   nricFin: string;
   finExpiry: string;
@@ -59,13 +59,14 @@ export interface WorkPassInput {
   workPassExpiry: string;
 }
 
-/** Locals (citizen/PR) keep only their NRIC; without a pass type only the NRIC/FIN is kept. */
+// Locals only keep their NRIC.
+// With no pass type, only the NRIC/FIN is kept
 export function cleanWorkPass(input: WorkPassInput): WorkPassInput {
   if (input.workPassType && input.workPassType !== "local") return input;
   return { ...input, finExpiry: "", workPassNumber: "", workPassExpiry: "" };
 }
 
-/** Blank clears a field. */
+// Blank clears it
 export interface PassportInput {
   passportNumber: string;
   passportNationality: string;

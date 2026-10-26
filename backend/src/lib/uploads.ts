@@ -3,7 +3,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { env } from "../config/env";
 
-/** An uploaded file, independent of Express/multer so services can accept it. */
+// Uploaded file, not tied to multer
 export interface UploadedFile {
   originalName: string;
   buffer: Buffer;
@@ -18,7 +18,7 @@ const MIME_TYPES: Record<string, string> = {
   ".webp": "image/webp",
 };
 
-/** "Kumar Raj" → "kumar-raj": lowercase letters, digits and dashes only. */
+// "Kumar Raj" -> "kumar-raj"
 function slug(text: string): string {
   return text
     .normalize("NFKD")
@@ -29,12 +29,8 @@ function slug(text: string): string {
     .slice(0, 40);
 }
 
-/**
- * Stores the file and returns its name (what `file_url` holds), readable when
- * browsing the uploads folder: `kumar-raj_csoc_a3f9c2.pdf`. The parts say
- * whose and what it is; the random suffix keeps two uploads from overwriting
- * each other. The user's own file name is never used as a path.
- */
+// Saves the file and returns its name, e.g. kumar-raj_csoc_a3f9c2.pdf.
+// The random part stops two uploads overwriting each other
 export async function saveUploadedFile(
   file: UploadedFile | undefined,
   nameParts: (string | null | undefined)[]
@@ -56,7 +52,7 @@ export async function saveUploadedFile(
   return filename;
 }
 
-/** Reads a stored upload; returns null if it's missing from disk. */
+// Reads a saved file, or null if it's gone
 export async function readUploadedFile(
   filename: string
 ): Promise<{ data: Buffer; contentType: string; filename: string } | null> {

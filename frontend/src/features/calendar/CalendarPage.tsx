@@ -83,7 +83,7 @@ function fromProcurement(i: ProcurementItem): CalendarEvent {
   };
 }
 
-/** Month view of every expiry, inspection and procurement required-by date. */
+// Month view of all expiry, inspection and needed-by dates
 export function CalendarPage() {
   const user = useSessionUser();
   const withProcurement = canAccess(user.role, "procurement");
@@ -108,7 +108,7 @@ export function CalendarPage() {
     return map;
   }, [compliance.data, procurement.data, group]);
 
-  // 6 weeks starting on the Monday on/before the 1st.
+  // 6 weeks, starting on the Monday on or before the 1st
   const days = useMemo(() => {
     const start = new Date(month);
     start.setDate(1 - ((month.getDay() + 6) % 7));

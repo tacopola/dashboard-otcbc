@@ -32,7 +32,7 @@ const empty = {
   workPassExpiry: "",
 };
 
-/** Add a work pass to a specific employee, or renew one (picking the employee loads their current pass). */
+// Add or renew a work pass. Picking the employee loads their current pass
 export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
   const queryClient = useQueryClient();
   const [isPending, startTransition] = useTransition();

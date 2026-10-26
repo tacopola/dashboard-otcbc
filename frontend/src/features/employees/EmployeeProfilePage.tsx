@@ -29,7 +29,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-/** Everything about one employee on one page — printable (Print → Save as PDF). */
+// Everything about one employee (printable)
 export function EmployeeProfilePage() {
   const id = Number(useParams().id);
   const employee = useEmployee(id);

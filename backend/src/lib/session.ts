@@ -4,17 +4,15 @@ import { env } from "../config/env";
 
 export type Role = "admin" | "hr" | "it";
 
-/** Roles that use the main app; `it` uses the separate IT portal. */
 export const STAFF_ROLES: Role[] = ["admin", "hr"];
 
-/** What the session JWT carries. */
 export interface SessionUser {
   id: number;
   email: string;
   role: Role;
 }
 
-/** Who performed an action — recorded in the audit log. */
+// Who did an action (for the audit log)
 export interface Actor extends SessionUser {
   ip?: string;
 }
@@ -36,14 +34,14 @@ export function signSessionToken(user: SessionUser): string {
   } as jwt.SignOptions);
 }
 
-/** Returns null for a missing, expired, or tampered token — never throws. */
+// Returns null if the token is missing, expired or invalid
 export function verifySessionToken(token: string | undefined): SessionUser | null {
   if (!token) return null;
   try {
     const payload = jwt.verify(token, env.JWT_SECRET) as Partial<SessionUser> & {
       purpose?: string;
     };
-    // Only real session tokens — never the short-lived two-factor token below.
+    // Only real sessions, not the 2FA token below
     if (typeof payload.id !== "number" || payload.purpose) return null;
     return { id: payload.id, email: payload.email!, role: payload.role! };
   } catch {
@@ -51,8 +49,7 @@ export function verifySessionToken(token: string | undefined): SessionUser | nul
   }
 }
 
-// Between the password and the 2FA code: proves the password step passed,
-// for 5 minutes, without being a session.
+// Short token between the password step and the 2FA code (5 min)
 export const TWO_FACTOR_COOKIE = "two_factor";
 
 export const twoFactorCookieOptions: CookieOptions = {

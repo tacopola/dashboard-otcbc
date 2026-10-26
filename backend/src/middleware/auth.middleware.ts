@@ -14,17 +14,13 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Express {
     interface Request {
-      /** Set by `authenticate` — present on every route mounted behind it. */
+      // Set by authenticate
       user?: SessionUser;
     }
   }
 }
 
-/**
- * Authentication: who is this? Requires a valid session cookie for an account
- * that still exists and is active. The role is read from the database, so
- * deactivating an account or changing its role takes effect immediately.
- */
+// Checks the session cookie. The role is read from the DB so changes apply right away
 export async function authenticate(req: Request, _res: Response, next: NextFunction) {
   const session = verifySessionToken(req.cookies?.[SESSION_COOKIE]);
   if (!session) throw new UnauthorizedError();
@@ -34,7 +30,7 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   next();
 }
 
-/** Authorization: may they do this? Use after `authenticate`. */
+// Only these roles (use after authenticate)
 export function requireRole(...roles: Role[]) {
   return (req: Request, _res: Response, next: NextFunction) => {
     if (!req.user) throw new UnauthorizedError();
@@ -43,18 +39,18 @@ export function requireRole(...roles: Role[]) {
   };
 }
 
-/** Authorization by department; see lib/departments.ts for who has access. */
+// Only roles that can use this department
 export function requireDepartment(department: Department) {
   return requireRole(...DEPARTMENT_ROLES[department]);
 }
 
-/** For controllers behind `authenticate`, where the user is guaranteed. */
+// The logged-in user (use after authenticate)
 export function currentUser(req: Request): SessionUser {
   if (!req.user) throw new UnauthorizedError();
   return req.user;
 }
 
-/** The signed-in user plus request details, for services that write the audit log. */
+// User + IP, for the audit log
 export function actorFrom(req: Request): Actor {
   return { ...currentUser(req), ip: req.ip };
 }

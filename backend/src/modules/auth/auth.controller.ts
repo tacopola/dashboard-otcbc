@@ -28,7 +28,7 @@ function startSession(res: Response, user: SessionUser) {
 
 const { maxAge: _maxAge, ...clearCookieOptions } = sessionCookieOptions;
 
-/** Admin + HR (main app): password only. */
+// Main app login (admin, hr)
 export async function login(req: Request, res: Response) {
   const user = await authService.verifyPassword(parseLogin(req.body), "staff", req.ip);
   const signedIn = await authService.completeSignIn(user, "staff", req.ip);
@@ -36,7 +36,7 @@ export async function login(req: Request, res: Response) {
   res.json(signedIn);
 }
 
-/** IT portal step 1: password → `{ step: "verify" }` or `{ step: "setup", qr, secret }`. */
+// IT login step 1: password
 export async function itLogin(req: Request, res: Response) {
   const user = await authService.verifyPassword(parseLogin(req.body), "it", req.ip);
   const next = await authService.startTwoFactor(user);
@@ -44,7 +44,7 @@ export async function itLogin(req: Request, res: Response) {
   res.json(next);
 }
 
-/** IT portal step 2: the 6-digit code from the authenticator app. */
+// IT login step 2: 2FA code
 export async function itVerify(req: Request, res: Response) {
   const userId = verifyTwoFactorToken(req.cookies?.[TWO_FACTOR_COOKIE]);
   if (!userId) throw new UnauthorizedError("Your sign-in expired. Enter your password again.");

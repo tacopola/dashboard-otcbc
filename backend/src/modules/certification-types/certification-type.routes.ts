@@ -3,7 +3,7 @@ import { requireDepartment, requireRole } from "../../middleware/auth.middleware
 import { STAFF_ROLES } from "../../lib/session";
 import * as certificationTypeController from "./certification-type.controller";
 
-// The catalog is maintained by Administrative; every staff role reads it to add records.
+// Admin dept edits these, all staff can read them
 const router = Router();
 
 router.get("/", requireRole(...STAFF_ROLES), certificationTypeController.list);
