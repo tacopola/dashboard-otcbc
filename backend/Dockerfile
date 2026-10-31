@@ -2,9 +2,9 @@ FROM node:24.22.1-alpine
 WORKDIR /app
 ENV NODE_ENV=production
 
-# su-exec: start as root only to fix the uploads folder's owner, then drop to "node".
+# su-exec lets the entrypoint switch from root to "node"
 RUN apk add --no-cache su-exec
-# Same npm major that generated package-lock.json (npm 10 misreads its optional esbuild binaries).
+# npm 11, same as the lock file (npm 10 breaks the esbuild install)
 RUN npm install -g npm@11
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev

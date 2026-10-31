@@ -3,7 +3,7 @@ import { useProjects } from "@/features/projects/api";
 import { useProcurementItems, type ProcurementCategory } from "./api";
 import { ProcurementTable } from "./components/ProcurementTable";
 
-/** One trade tab of the Procurement department. */
+// One trade tab in Procurement
 export function ProcurementPage({ category }: { category: ProcurementCategory }) {
   const items = useProcurementItems(category);
   const projects = useProjects();

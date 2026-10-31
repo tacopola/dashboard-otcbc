@@ -2,10 +2,7 @@ import { useState } from "react";
 import { Download, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
-/**
- * "Download selected (n)" when rows are ticked, otherwise "Download all (n)"
- * for everything currently shown. Produces an Excel workbook.
- */
+// Downloads the ticked rows, or everything shown if none are ticked (Excel)
 export function DownloadButton({
   selectedCount,
   totalCount,

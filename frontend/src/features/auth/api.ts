@@ -10,12 +10,12 @@ export interface CurrentUser {
   role: Role;
 }
 
-/** After the IT password: enter a code, or first scan the QR to set up the authenticator. */
+// After the IT password: enter the code, or scan the QR first
 export type TwoFactorStep = { step: "verify" } | { step: "setup"; qr: string; secret: string };
 
 export const currentUserKey = ["auth", "me"] as const;
 
-/** The signed-in user, or null when signed out. */
+// Logged-in user, or null
 export function useCurrentUser() {
   return useQuery({
     queryKey: currentUserKey,
@@ -32,10 +32,7 @@ export function useCurrentUser() {
   });
 }
 
-/**
- * The signed-in user inside the authenticated layout, where AppLayout has
- * already guaranteed one exists.
- */
+// Logged-in user inside AppLayout (always there)
 export function useSessionUser(): CurrentUser {
   const { data } = useCurrentUser();
   if (!data) throw new Error("useSessionUser used outside the authenticated layout");
@@ -45,15 +42,17 @@ export function useSessionUser(): CurrentUser {
 export function useAuthActions() {
   const queryClient = useQueryClient();
   return {
-    /** Main app (admin/HR): password only. */
+    // Main app login (admin, hr)
     async login(email: string, password: string) {
       const user = await api<CurrentUser>("/auth/login", {
         method: "POST",
         body: { email, password },
       });
+      // Drop anything cached from the previous user
+      queryClient.clear();
       queryClient.setQueryData(currentUserKey, user);
     },
-    /** IT portal step 1: the password. Step 2 is `verifyItCode`. */
+    // IT login step 1. Step 2 is verifyItCode
     itLogin(email: string, password: string) {
       return api<TwoFactorStep>("/auth/it-login", { method: "POST", body: { email, password } });
     },
@@ -62,6 +61,7 @@ export function useAuthActions() {
         method: "POST",
         body: { code },
       });
+      queryClient.clear();
       queryClient.setQueryData(currentUserKey, user);
     },
     async logout() {

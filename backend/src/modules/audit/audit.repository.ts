@@ -12,7 +12,7 @@ export async function insert(values: NewAuditEntry) {
 export async function list({ q, action, limit, offset }: ListAuditLogQuery) {
   const filters: SQL[] = [];
   if (q) {
-    // Escape LIKE wildcards so "%" or "_" in a search means the character itself.
+    // Escape % and _ so they're searched literally
     const pattern = `%${q.replace(/[\\%_]/g, "\\$&")}%`;
     filters.push(or(ilike(auditLog.summary, pattern), ilike(auditLog.actorEmail, pattern))!);
   }

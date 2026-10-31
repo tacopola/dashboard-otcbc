@@ -11,7 +11,7 @@ import { applyItemFilters, emptyItemFilters, ItemFilters } from "./components/It
 
 const KINDS: ComplianceKind[] = ["employee_certificate", "company_certificate"];
 
-/** Administrative's company-wide view: every employee and company certificate. */
+// Every employee and company certificate (Admin dept)
 export function AllCertificatesPage() {
   const items = useComplianceItems({ kinds: KINDS });
   const [filters, setFilters] = useState(emptyItemFilters);

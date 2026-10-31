@@ -1,5 +1,4 @@
-import { useMemo, useState, useTransition } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { StatusBadge, statusLabel } from "@/components/shared/StatusBadge";
 import { ComplianceBar } from "@/components/shared/ComplianceBar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -25,14 +24,12 @@ import { DownloadButton } from "@/components/shared/DownloadButton";
 import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells";
 import { downloadReport, sheet, yesNo } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
-import { errorMessage } from "@/lib/api";
-import { complianceKey } from "@/features/compliance/api";
+import { useAction } from "@/lib/useAction";
 import type { CertType } from "@/features/certification-types/api";
 import {
   createCompanyCertificate,
   deleteCompanyCertificate,
   companyCertificateFileUrl,
-  companyCertificatesKey,
   type CompanyCertificate,
 } from "../api";
 
@@ -45,16 +42,9 @@ export function CompanyCertsTable({
   records: CompanyCertificate[];
   certTypes: CertType[];
 }) {
-  const queryClient = useQueryClient();
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: companyCertificatesKey }),
-      queryClient.invalidateQueries({ queryKey: complianceKey }),
-    ]);
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending, error } = useAction("companyCertificates");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<string>("all");
-  const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState({
     certificationId: "",
     issueDate: "",
@@ -97,35 +87,23 @@ export function CompanyCertsTable({
 
   function handleAdd(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     const data = new FormData();
     data.set("certificationId", form.certificationId);
     data.set("issueDate", form.issueDate);
     if (form.customValidityMonths) data.set("customValidityMonths", form.customValidityMonths);
     if (file) data.set("file", file);
-    startTransition(async () => {
-      try {
-        await createCompanyCertificate(data);
+    run(
+      () => createCompanyCertificate(data),
+      () => {
         setForm({ certificationId: "", issueDate: "", customValidityMonths: "" });
         setFile(null);
-        await refresh();
-      } catch (err) {
-        setError(errorMessage(err));
       }
-    });
+    );
   }
 
   function handleDelete(id: number) {
     if (!window.confirm("Delete this company certificate?")) return;
-    setError(null);
-    startTransition(async () => {
-      try {
-        await deleteCompanyCertificate(id);
-        await refresh();
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    run(() => deleteCompanyCertificate(id));
   }
 
   return (

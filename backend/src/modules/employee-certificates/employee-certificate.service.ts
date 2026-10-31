@@ -16,8 +16,7 @@ import type {
 
 export async function list(filter: { employeeType?: EmployeeType; employeeId?: number }) {
   const records = await employeeCertificateRepository.listWithCertification(filter);
-  // The stored status is only refreshed by the daily cron; recompute on read
-  // so the UI is always correct for today.
+  // The saved status only updates daily, so work it out again here
   return records.map((r) => ({ ...r, status: computeStatus(r.expiryDate) }));
 }
 
@@ -70,7 +69,7 @@ export async function getFile(id: number) {
   return file;
 }
 
-/** Bulk create from a spreadsheet, matching employees and certification types by name. */
+// Import from Excel, matching employees and types by name
 export async function importMany(actor: Actor, rows: ImportEmployeeCertificateRow[]) {
   const [employees, certTypes] = await Promise.all([
     employeeRepository.list(),

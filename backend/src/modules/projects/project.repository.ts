@@ -4,14 +4,10 @@ import { employeeProjects, projects } from "../../db/schema";
 
 type NewProject = typeof projects.$inferInsert;
 
-// Must be table-qualified: inside the subqueries a bare "id" would resolve to
-// the inner table's own id (employees.id / equipment.id), not the project's.
+// Use the full column name, a plain "id" would mean the inner table's id
 const projectId = sql.raw(`"projects"."id"`);
 
-/**
- * Projects with site-level numbers: who is deployed there, how many of them
- * have an expired certificate or work pass, and the equipment on site.
- */
+// Projects with headcount, non-compliant workers and equipment counts
 export function listWithStats() {
   return db
     .select({
@@ -43,7 +39,7 @@ export function listWithStats() {
     .orderBy(projects.code);
 }
 
-/** Deploys an employee to a project; returns false if they were already on it. */
+// Adds an employee to a project. Returns false if they're already on it
 export async function addEmployee(projectId: number, employeeId: number): Promise<boolean> {
   const rows = await db
     .insert(employeeProjects)

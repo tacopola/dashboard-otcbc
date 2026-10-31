@@ -26,7 +26,7 @@ const DEPARTMENTS: { department: Department; item: NavItem }[] = [
 ];
 const REMINDERS: NavItem = { to: "/reminders", label: "Reminder log", icon: BellRing };
 
-/** The main app (admin + HR): requires a staff session, then renders the sidebar shell. */
+// Main app layout (admin, hr). Sends others to their login page
 export function AppLayout() {
   const { data: user, isPending } = useCurrentUser();
 
@@ -34,7 +34,7 @@ export function AppLayout() {
   if (!user) return <Navigate to="/login" replace />;
   if (user.role === "it") return <Navigate to="/it" replace />;
 
-  // Department tabs come from lib/departments.ts (currently: every staff role sees all).
+  // Which departments show depends on lib/departments.ts
   const nav = [
     OVERVIEW,
     CALENDAR,

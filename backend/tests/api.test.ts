@@ -1,13 +1,7 @@
-/**
- * End-to-end API tests against a real Postgres database.
- *
- *   TEST_DATABASE_URL=postgres://... npm test
- *
- * Point it at a disposable database that has been migrated (npm run db:migrate).
- * Tests create and delete their own uniquely-named rows, but the reminder test
- * marks due reminders as sent for every record in the database — never aim
- * this at production.
- */
+// API tests against a real Postgres database.
+// Run: TEST_DATABASE_URL=postgres://... npm test
+// Use a throwaway database that's been migrated (npm run db:migrate).
+// Never point it at production: the reminder test marks reminders as sent for every record.
 import crypto from "node:crypto";
 import fs from "node:fs/promises";
 import { Secret, TOTP } from "otpauth";
@@ -23,7 +17,7 @@ describe.skipIf(!enabled)("API", async () => {
   const { inArray } = await import("drizzle-orm");
   const userRepository = await import("../src/modules/users/user.repository");
   const { hashPassword } = await import("../src/modules/users/user.service");
-  // Department access is configurable (lib/departments.ts) — tests follow the config.
+  // Department access comes from lib/departments.ts
   const { canAccess } = await import("../src/lib/departments");
   const hrHasAdministrative = canAccess("hr", "administrative");
   const hrHasProcurement = canAccess("hr", "procurement");
@@ -51,7 +45,7 @@ describe.skipIf(!enabled)("API", async () => {
     return agent;
   }
 
-  // IT signs in with a password, then a code from the authenticator app.
+  // IT logs in with a password, then a 2FA code
   const totpSecrets = new Map<string, string>();
   const codeFor = (email: string) =>
     new TOTP({ secret: Secret.fromBase32(totpSecrets.get(email)!) }).generate();
@@ -84,7 +78,7 @@ describe.skipIf(!enabled)("API", async () => {
   });
 
   afterAll(async () => {
-    // Employees, cert types and equipment cascade to their records and logs.
+    // Deleting these also deletes their records and logs
     const del = async (
       table:
         | typeof schema.employees
@@ -191,7 +185,7 @@ describe.skipIf(!enabled)("API", async () => {
         .send({ name: `HR type ${tag}`, validityMonths: 1 });
       expect(ct.status).toBe(hrHasAdministrative ? 201 : 403);
       if (ct.status === 201) created.certTypes.push(ct.body.id);
-      // Shared lookups every staff role needs for its forms.
+      // Lookups every staff role needs
       await hr.get("/api/certification-types").expect(200);
       await hr.get("/api/projects").expect(200);
     });
@@ -354,7 +348,7 @@ describe.skipIf(!enabled)("API", async () => {
       created.employees.push(workerId, officeId);
       expect(office.body.workPassType).toBeNull();
 
-      // Deployed to two sites at once.
+      // On two sites at once
       const second = await admin
         .post("/api/projects")
         .send({ code: `Q-${tag}`, name: "Tower B" })
@@ -372,7 +366,7 @@ describe.skipIf(!enabled)("API", async () => {
       expect(row).toMatchObject({ workPassStatus: "expired" });
       expect(row.projects.map((p: { id: number }) => p.id)).toEqual([projectId, second.body.id]);
 
-      // Off the second site again; the first assignment stays.
+      // Remove from the second site, the first one stays
       await admin.delete(`/api/projects/${second.body.id}/employees/${workerId}`).expect(204);
       const profile = (await hr.get(`/api/employees/${workerId}`).expect(200)).body;
       expect(profile.projects).toEqual([{ id: projectId, code: `P-${tag}`, name: "Tower A" }]);
@@ -410,7 +404,7 @@ describe.skipIf(!enabled)("API", async () => {
         })
         .expect(201);
       created.employees.push(res.body.id);
-      // The NRIC is kept; there's no FIN expiry or work permit.
+      // NRIC is kept, FIN expiry and work permit are cleared
       expect(res.body).toMatchObject({
         workPassType: "local",
         nricFin: "S1234567A",
@@ -457,7 +451,7 @@ describe.skipIf(!enabled)("API", async () => {
         .attach("file", Buffer.from("%PDF-1.4 test"), "cert.pdf")
         .expect(201);
       expect(res.body.expiryDate).toBe("2028-01-15");
-      // Readable on disk: employee_certificate_random.ext — never the uploader's file name.
+      // Saved as employee_certificate_random.ext, not the uploaded name
       expect(res.body.fileUrl).toMatch(new RegExp(`^worker-${tag}_type-${tag}_[0-9a-f]{6}\\.pdf$`));
       recordId = res.body.id;
       const file = await hr.get(`/api/employee-certificates/${recordId}/file`).expect(200);
@@ -531,7 +525,7 @@ describe.skipIf(!enabled)("API", async () => {
     });
 
     it("shows site stats on projects", async () => {
-      // A second, empty site: its stats must not pick up other sites' rows.
+      // An empty site shouldn't count other sites' rows
       const empty = await admin
         .post("/api/projects")
         .send({ code: `E-${tag}`, name: "Empty site" })
@@ -579,7 +573,7 @@ describe.skipIf(!enabled)("API", async () => {
           true
         );
 
-        // Renewed, but the new dates are close enough to be due again.
+        // Renewed, but still close enough to be due
         const soon = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
         await admin
           .patch(`/api/equipment/${equipmentId}`)
@@ -796,7 +790,7 @@ describe.skipIf(!enabled)("API", async () => {
 
       const { runExpiryNotificationScan } =
         await import("../src/modules/notifications/notification.service");
-      // Mail service down: nothing is recorded as sent, so the next scan retries.
+      // Mail is down: nothing is logged, so it retries next scan
       vi.stubGlobal(
         "fetch",
         vi.fn(async () => new Response("down", { status: 503 }))

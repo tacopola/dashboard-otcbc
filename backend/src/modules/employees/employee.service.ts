@@ -8,7 +8,7 @@ import type { CreateEmployeeInput, EmployeeType, UpdateEmployeeInput } from "./e
 
 type ProjectRef = { id: number; code: string; name: string };
 
-/** API shape: statuses computed for today, and `projects` as a plain sorted list. */
+// Adds today's statuses and a sorted list of projects
 function withStatuses<
   T extends {
     workPassExpiry: string | null;
@@ -55,7 +55,7 @@ function assertValid(values: {
   }
 }
 
-/** Locals (citizen/PR) hold no pass and their NRIC doesn't expire: only the NRIC is kept. */
+// Locals only keep their NRIC, no pass details
 function withoutLocalPassDetails<T extends { workPassType?: string | null }>(input: T): T {
   return input.workPassType === "local"
     ? { ...input, workPassNumber: null, workPassExpiry: null, finExpiry: null }
@@ -93,7 +93,7 @@ export async function update(actor: Actor, id: number, rawInput: UpdateEmployeeI
   return employee;
 }
 
-/** Also removes the employee's certification records (ON DELETE CASCADE). */
+// Also deletes their certificate records
 export async function remove(actor: Actor, id: number) {
   const existing = await employeeRepository.findById(id);
   if (!existing || !(await employeeRepository.remove(id))) {
@@ -107,7 +107,7 @@ export async function remove(actor: Actor, id: number) {
   });
 }
 
-/** Bulk create from a spreadsheet. Names must be unique so certificates can be matched to them. */
+// Import from Excel. Names must be unique so certificates can match them
 export async function importMany(actor: Actor, rows: CreateEmployeeInput[]) {
   const taken = new Set((await employeeRepository.list()).map((e) => e.name.trim().toLowerCase()));
   const errors: string[] = [];

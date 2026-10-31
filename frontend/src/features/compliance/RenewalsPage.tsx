@@ -18,7 +18,7 @@ import { applyItemFilters, emptyItemFilters, ItemFilters } from "./components/It
 
 const WINDOWS = [30, 60, 90, 180];
 
-/** One department's renewals: HR = employee items, Administrative = company items. */
+// Renewals for one department
 export function RenewalsPage({ department }: { department: Department }) {
   const [within, setWithin] = useState(60);
   const [filters, setFilters] = useState(emptyItemFilters);

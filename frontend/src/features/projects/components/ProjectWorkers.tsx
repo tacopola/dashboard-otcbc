@@ -1,6 +1,5 @@
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { EmployeeLink } from "@/components/shared/EmployeeLink";
-import { useQueryClient } from "@tanstack/react-query";
 import { StatusBadge } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,14 +9,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { errorMessage } from "@/lib/api";
-import { complianceKey } from "@/features/compliance/api";
-import { employeesKey, type Employee } from "@/features/employees/api";
-import { addWorker, projectsKey, removeWorker, type Project } from "../api";
+import { useAction } from "@/lib/useAction";
+import type { Employee } from "@/features/employees/api";
+import { addWorker, removeWorker, type Project } from "../api";
 
 const TYPE_LABELS = { office_staff: "Office staff", worker: "Worker" } as const;
 
-/** The workers deployed to one project, with assign / remove. */
+// Workers on one project, with add and remove
 export function ProjectWorkers({
   project,
   employees,
@@ -25,31 +23,12 @@ export function ProjectWorkers({
   project: Project;
   employees: Employee[];
 }) {
-  const queryClient = useQueryClient();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending, error } = useAction("projects");
   const [employeeId, setEmployeeId] = useState("");
-  const [error, setError] = useState<string | null>(null);
 
   const isOnSite = (e: Employee) => e.projects.some((p) => p.id === project.id);
   const onSite = employees.filter(isOnSite);
   const others = employees.filter((e) => !isOnSite(e));
-
-  function run(action: () => Promise<unknown>) {
-    setError(null);
-    startTransition(async () => {
-      try {
-        await action();
-        setEmployeeId("");
-        await Promise.all(
-          [employeesKey, projectsKey, complianceKey].map((queryKey) =>
-            queryClient.invalidateQueries({ queryKey })
-          )
-        );
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
-  }
 
   return (
     <div className="space-y-3 px-6 py-4">
@@ -72,7 +51,12 @@ export function ProjectWorkers({
         <Button
           size="sm"
           disabled={!employeeId || isPending}
-          onClick={() => run(() => addWorker(project.id, Number(employeeId)))}
+          onClick={() =>
+            run(
+              () => addWorker(project.id, Number(employeeId)),
+              () => setEmployeeId("")
+            )
+          }
         >
           Assign to {project.code}
         </Button>

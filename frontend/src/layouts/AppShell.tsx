@@ -1,15 +1,16 @@
-import { NavLink, useNavigate } from "react-router";
+import { NavLink, useLocation, useNavigate } from "react-router";
 import { LogOut, type LucideIcon } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
+import { ErrorBoundary } from "@/components/shared/ErrorBoundary";
 import { useAuthActions, type CurrentUser } from "@/features/auth/api";
 
 export interface NavItem {
   to: string;
   label: string;
   icon: LucideIcon;
-  /** Only highlight on an exact URL match (for "/"-style home links). */
+  // Only highlight on an exact match (for "/")
   end?: boolean;
 }
 
@@ -29,7 +30,7 @@ const roleLabels: Record<CurrentUser["role"], string> = {
   it: "IT",
 };
 
-/** Sidebar + content frame shared by the main app and the IT portal. */
+// Sidebar + page frame, used by the main app and the IT portal
 export function AppShell({
   user,
   nav,
@@ -39,13 +40,14 @@ export function AppShell({
 }: {
   user: CurrentUser;
   nav: NavItem[];
-  /** Small caption under the logo, e.g. "IT portal". */
+  // Small text under the logo, e.g. "IT portal"
   portalLabel?: string;
-  /** Where signing out lands. */
+  // Where to go after logging out
   loginPath: string;
   children: React.ReactNode;
 }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { logout } = useAuthActions();
 
   async function handleLogout(e: React.FormEvent) {
@@ -118,7 +120,9 @@ export function AppShell({
         </div>
       </aside>
 
-      <div className="ml-64 flex flex-1 flex-col print:ml-0">{children}</div>
+      <div className="ml-64 flex flex-1 flex-col print:ml-0">
+        <ErrorBoundary key={pathname}>{children}</ErrorBoundary>
+      </div>
     </div>
   );
 }

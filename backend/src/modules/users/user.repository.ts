@@ -5,7 +5,7 @@ import type { Role } from "../../lib/session";
 
 type NewUser = typeof users.$inferInsert;
 
-// Never select password_hash unless the caller actually needs to verify it.
+// Don't select the password hash unless we need it
 const publicColumns = {
   id: users.id,
   name: users.name,
@@ -37,7 +37,7 @@ export async function findById(id: number): Promise<PublicUser | undefined> {
   return row;
 }
 
-/** Includes the encrypted 2FA secret — for the sign-in code step only. */
+// Includes the encrypted 2FA secret (2FA step only)
 export async function findByIdWithSecret(id: number) {
   const [row] = await db.select().from(users).where(eq(users.id, id));
   return row;
@@ -48,7 +48,7 @@ export async function findByEmail(email: string) {
   return row;
 }
 
-/** Includes password_hash — for login only. */
+// Includes the password hash (login only)
 export async function findByEmailWithPassword(email: string) {
   const [row] = await db.select().from(users).where(eq(users.email, email));
   return row;
@@ -70,7 +70,7 @@ export async function countActiveWithRole(role: Role): Promise<number> {
   return n;
 }
 
-/** Who receives expiry reminders: every active admin/HR account. */
+// Active admin and HR users get the reminders
 export function listReminderRecipients(): Promise<{ email: string }[]> {
   return db
     .select({ email: users.email })

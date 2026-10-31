@@ -23,7 +23,7 @@ function withComputed<
   return {
     ...item,
     total: item.unitPrice === null ? null : Math.round(item.quantity * item.unitPrice * 100) / 100,
-    // Still open after the date it was needed on site.
+    // Still open after the needed-by date
     late: !CLOSED.has(item.status) && item.requiredBy !== null && daysUntil(item.requiredBy) < 0,
   };
 }
@@ -32,7 +32,7 @@ export async function list(filter: { category?: ProcurementCategory }) {
   return (await procurementRepository.list(filter)).map(withComputed);
 }
 
-/** Headline numbers for the Overview page. */
+// Numbers for the Overview page
 export async function summary() {
   const items = await list({});
   const open = items.filter((i) => !CLOSED.has(i.status));
@@ -71,7 +71,7 @@ export async function update(actor: Actor, id: number, input: UpdateProcurementI
   if (!existing) throw new NotFoundError("Procurement item not found");
   await assertProjectExists(input.projectId);
 
-  // Marking an item delivered records today's date unless one was given.
+  // Use today as the delivered date if none was given
   const deliveredOn =
     input.status === "delivered" && existing.status !== "delivered" && !input.deliveredOn
       ? today()

@@ -8,11 +8,10 @@ import type { LoginInput, Portal } from "./auth.schema";
 
 type UserRow = NonNullable<Awaited<ReturnType<typeof userRepository.findByEmailWithPassword>>>;
 
-// Compared against when the email is unknown, so a wrong email takes as long
-// as a wrong password and response times don't reveal which accounts exist.
+// Used when the email doesn't exist so the timing doesn't give it away
 const DUMMY_HASH = bcrypt.hashSync("no-such-account-placeholder", 12);
 
-/** The stored 2FA secret, or null if it can't be decrypted (JWT_SECRET changed). */
+// The 2FA secret, or null if it can't be decrypted
 function readSecret(user: UserRow): string | null {
   if (!user.totpSecret) return null;
   try {
@@ -25,11 +24,10 @@ function readSecret(user: UserRow): string | null {
 const UNREADABLE_2FA =
   "Your two-factor setup can no longer be read (the server's JWT_SECRET changed). Ask another IT account to reset your 2FA, or run: npm run reset-2fa -- your-email";
 
-/** Step 1 for both portals: the password, account status, and the right sign-in page. */
+// Step 1 for both logins: check the password, the account and the portal
 export async function verifyPassword({ email, password }: LoginInput, portal: Portal, ip?: string) {
   const user = await userRepository.findByEmailWithPassword(email);
-  // Same message (and same time) for unknown email and wrong password, so the
-  // response doesn't reveal which accounts exist.
+  // Same error for an unknown email and a wrong password
   const passwordOk = await bcrypt.compare(password, user?.passwordHash ?? DUMMY_HASH);
   if (!user || !passwordOk) {
     await auditService.record(
@@ -65,7 +63,7 @@ const actorOf = (user: UserRow, ip?: string) => ({
   ip,
 });
 
-/** Final step: record the sign-in. The controller then issues the session cookie. */
+// Last step: log the sign-in. The controller sets the cookie
 export async function completeSignIn(user: UserRow, portal: Portal, ip?: string) {
   await userRepository.update(user.id, { lastLoginAt: new Date() });
   await auditService.record(actorOf(user, ip), {
@@ -77,18 +75,13 @@ export async function completeSignIn(user: UserRow, portal: Portal, ip?: string)
   return { id: user.id, name: user.name, email: user.email, role: user.role };
 }
 
-/**
- * IT step 2 setup. Already enrolled → ask for a code. Not yet → return the QR
- * code to scan (the same secret until enrolment completes, so a retry still
- * matches what was scanned).
- */
+// IT step 2: set up 2FA if needed, otherwise ask for the code
 export async function startTwoFactor(user: UserRow) {
   if (user.totpEnabled) {
     if (!readSecret(user)) throw new ForbiddenError(UNREADABLE_2FA);
     return { step: "verify" as const };
   }
-  // Not enrolled yet: reuse the pending secret, or start a new one (also when
-  // the pending one can't be read any more — nothing was enrolled with it).
+  // Not set up yet: reuse the pending secret or make a new one
   let secret = readSecret(user);
   if (!secret) {
     secret = newSecret();
@@ -125,7 +118,7 @@ export async function verifyTwoFactor(userId: number, code: string, ip?: string)
   return completeSignIn(user, "it", ip);
 }
 
-/** The JWT carries no name; it's looked up fresh so renames show immediately. */
+// Look the user up fresh so name changes show right away
 export async function getCurrentUser(id: number) {
   const user = await userRepository.findById(id);
   if (!user || !user.active) throw new UnauthorizedError();

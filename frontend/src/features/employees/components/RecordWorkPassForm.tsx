@@ -1,6 +1,5 @@
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import { Link } from "react-router";
-import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -12,11 +11,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { errorMessage } from "@/lib/api";
-import { complianceKey } from "@/features/compliance/api";
+import { useAction } from "@/lib/useAction";
 import {
   cleanWorkPass,
-  employeesKey,
   updateWorkPass,
   WORK_PASS_LABELS,
   type Employee,
@@ -32,12 +29,10 @@ const empty = {
   workPassExpiry: "",
 };
 
-/** Add a work pass to a specific employee, or renew one (picking the employee loads their current pass). */
+// Add or renew a work pass. Picking the employee loads their current pass
 export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
-  const queryClient = useQueryClient();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending, error } = useAction("employees");
   const [form, setForm] = useState(empty);
-  const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   function pickEmployee(employeeId: string) {
@@ -57,24 +52,16 @@ export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     setNotice(null);
     const { employeeId, ...entered } = form;
-    const pass = cleanWorkPass(entered);
     const name = employees.find((x) => String(x.id) === employeeId)?.name;
-    startTransition(async () => {
-      try {
-        await updateWorkPass(Number(employeeId), pass);
+    run(
+      () => updateWorkPass(Number(employeeId), cleanWorkPass(entered)),
+      () => {
         setForm(empty);
         setNotice(`Work pass saved for ${name}.`);
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: employeesKey }),
-          queryClient.invalidateQueries({ queryKey: complianceKey }),
-        ]);
-      } catch (err) {
-        setError(errorMessage(err));
       }
-    });
+    );
   }
 
   return (

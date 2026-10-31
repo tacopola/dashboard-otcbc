@@ -5,8 +5,7 @@ import { companyCertificates } from "./company-certificates";
 import { equipment } from "./equipment";
 import { employees } from "./employees";
 
-// One row per (record, tier) email that has gone out, so each 30/14/7-day or
-// expiry reminder is only ever sent once per certificate.
+// One row per reminder sent, so each one only goes out once
 export const notificationLog = pgTable(
   "notification_log",
   {
@@ -39,9 +38,8 @@ export const companyNotificationLog = pgTable(
   ]
 );
 
-// Equipment inspections and work passes are renewed in place (the date is
-// updated), so the expiry date is part of the key: a new date starts a fresh
-// round of reminders.
+// These get renewed in place, so the expiry date is part of the key.
+// A new date starts a new round of reminders
 export const equipmentNotificationLog = pgTable(
   "equipment_notification_log",
   {

@@ -1,8 +1,7 @@
 import { z } from "zod";
 import { isoDate, optionalPositiveInt } from "../../lib/validation";
 
-// Sent as multipart/form-data (it carries the certificate file). expiryDate
-// and status are computed server-side, never client-supplied.
+// Sent as multipart (it has a file). Expiry and status are worked out on the server
 export const createCompanyCertificateSchema = z.object({
   certificationId: z.coerce.number().int().positive(),
   issueDate: isoDate,

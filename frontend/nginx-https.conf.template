@@ -1,5 +1,4 @@
-# ${DOMAIN} is filled in at container start; certificates come from
-# Let's Encrypt (host /etc/letsencrypt, mounted read-only).
+# DOMAIN is filled in at startup. Certificates come from /etc/letsencrypt (read-only)
 server {
   listen 80;
   server_name _;

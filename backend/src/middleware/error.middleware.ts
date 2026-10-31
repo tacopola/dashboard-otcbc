@@ -7,7 +7,7 @@ import { AppError, NotFoundError } from "../lib/errors";
 const PG_UNIQUE_VIOLATION = "23505";
 const PG_FOREIGN_KEY_VIOLATION = "23503";
 
-/** Postgres error code, whether thrown directly by pg or wrapped by Drizzle. */
+// Postgres error code (from pg or Drizzle)
 function pgErrorCode(err: unknown): string | undefined {
   const e = err as { code?: unknown; cause?: { code?: unknown } };
   const code = typeof e?.code === "string" ? e.code : e?.cause?.code;
@@ -18,7 +18,7 @@ export function notFoundHandler(_req: Request, _res: Response, next: NextFunctio
   next(new NotFoundError("Route not found"));
 }
 
-// Express recognizes error middleware by its four-argument signature.
+// Express needs all 4 args to treat this as an error handler
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
     return res.status(err.statusCode).json({ error: err.message });
@@ -36,13 +36,12 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     return res.status(status).json({ error: err.message });
   }
 
-  // Malformed JSON body (from express.json()).
+  // Bad JSON in the body
   if ((err as { type?: string })?.type === "entity.parse.failed") {
     return res.status(400).json({ error: "Malformed JSON body" });
   }
 
-  // Database constraints are the last line of defense behind service checks
-  // (e.g. two concurrent requests creating the same email).
+  // DB constraints, e.g. two requests creating the same email at once
   const code = pgErrorCode(err);
   if (code === PG_UNIQUE_VIOLATION) {
     return res.status(409).json({ error: "A record with this value already exists" });

@@ -1,5 +1,4 @@
-import { useMemo, useState, useTransition } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { AlertTriangle, ClipboardList, PackageCheck, Wallet } from "lucide-react";
 import { StatCard } from "@/components/shared/StatCard";
 import { Badge } from "@/components/ui/badge";
@@ -26,7 +25,7 @@ import { DownloadButton } from "@/components/shared/DownloadButton";
 import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells";
 import { downloadReport, sheet, yesNo } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
-import { errorMessage } from "@/lib/api";
+import { useAction } from "@/lib/useAction";
 import type { Project } from "@/features/projects/api";
 import { ProjectSelect } from "@/features/projects/components/ProjectSelect";
 import {
@@ -34,7 +33,6 @@ import {
   createProcurementItem,
   deleteProcurementItem,
   formatMoney,
-  procurementKey,
   STATUS_LABELS,
   updateProcurementItem,
   type ProcurementCategory,
@@ -99,7 +97,7 @@ function StatusSelect({
   );
 }
 
-/** One trade's purchases: request → approve → order → deliver. */
+// Purchases for one trade: request, approve, order, deliver
 export function ProcurementTable({
   category,
   items,
@@ -109,13 +107,11 @@ export function ProcurementTable({
   items: ProcurementItem[];
   projects: Project[];
 }) {
-  const queryClient = useQueryClient();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending, error, setError } = useAction("procurement");
   const [form, setForm] = useState(() => emptyForm(category));
   const [editingId, setEditingId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("open");
-  const [error, setError] = useState<string | null>(null);
 
   const open = items.filter((i) => i.status !== "delivered" && i.status !== "cancelled");
   const openValue = open.reduce((sum, i) => sum + (i.total ?? 0), 0);
@@ -168,19 +164,6 @@ export function ProcurementTable({
         ]
       ),
     ]);
-  }
-
-  function run(action: () => Promise<unknown>, onDone?: () => void) {
-    setError(null);
-    startTransition(async () => {
-      try {
-        await action();
-        onDone?.();
-        await queryClient.invalidateQueries({ queryKey: procurementKey });
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
   }
 
   function resetForm() {

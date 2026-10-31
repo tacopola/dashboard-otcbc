@@ -1,5 +1,4 @@
-import { useMemo, useState, useTransition } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
 import { KeyRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -25,9 +24,9 @@ import { DownloadButton } from "@/components/shared/DownloadButton";
 import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells";
 import { downloadReport, sheet } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
-import { errorMessage } from "@/lib/api";
+import { useAction } from "@/lib/useAction";
 import { formatDateTime } from "@/lib/format";
-import { currentUserKey, useSessionUser, type Role } from "@/features/auth/api";
+import { useSessionUser, type Role } from "@/features/auth/api";
 import {
   createUser,
   deleteUser,
@@ -37,7 +36,6 @@ import {
   ROLE_LABELS,
   setUserActive,
   updateUser,
-  usersKey,
   type UserAccount,
 } from "../api";
 
@@ -70,11 +68,11 @@ function RoleSelect({
   );
 }
 
-/** IT's account provisioning: create, edit, deactivate, reset passwords, delete. */
+// IT manages accounts here: create, edit, deactivate, reset, delete
 export function UsersTable({ users }: { users: UserAccount[] }) {
   const me = useSessionUser();
-  const queryClient = useQueryClient();
-  const [isPending, startTransition] = useTransition();
+  const action = useAction("users");
+  const { isPending, error } = action;
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState(emptyForm);
@@ -83,7 +81,6 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
@@ -119,22 +116,9 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
     ]);
   }
 
-  function run(action: () => Promise<unknown>, onDone?: () => void) {
-    setError(null);
+  function run(change: () => Promise<unknown>, onDone?: () => void) {
     setNotice(null);
-    startTransition(async () => {
-      try {
-        await action();
-        onDone?.();
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: usersKey }),
-          queryClient.invalidateQueries({ queryKey: currentUserKey }),
-          queryClient.invalidateQueries({ queryKey: ["audit-log"] }),
-        ]);
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    action.run(change, onDone);
   }
 
   function handleAdd(e: React.FormEvent) {

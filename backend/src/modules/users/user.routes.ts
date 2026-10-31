@@ -2,7 +2,7 @@ import { Router } from "express";
 import { requireRole } from "../../middleware/auth.middleware";
 import * as userController from "./user.controller";
 
-// Account provisioning is done by IT, from the IT portal.
+// Only IT manages accounts
 const router = Router();
 router.use(requireRole("it"));
 

@@ -1,4 +1,4 @@
-/** "3 Oct 2026, 09:41" in the user's local time. */
+// "3 Oct 2026, 09:41" in local time
 export function formatDateTime(value: string | null | undefined): string {
   if (!value) return "—";
   return new Date(value).toLocaleString("en-GB", {
@@ -10,7 +10,7 @@ export function formatDateTime(value: string | null | undefined): string {
   });
 }
 
-/** "in 12 days", "today", "3 days overdue". */
+// "in 12 days", "today", "3 days overdue"
 export function formatDaysLeft(days: number): string {
   if (days === 0) return "today";
   if (days < 0) return `${-days} day${days === -1 ? "" : "s"} overdue`;

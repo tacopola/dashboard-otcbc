@@ -15,8 +15,7 @@ export const employeeCertifications = pgTable(
       .references(() => certifications.id, { onDelete: "cascade" }),
     issueDate: date("issue_date").notNull(),
     expiryDate: date("expiry_date").notNull(),
-    // Overrides the certification type's default validityMonths for this one
-    // record — some employees need a non-standard validity period.
+    // Overrides the type's default validity for this one record
     customValidityMonths: integer("custom_validity_months"),
     fileUrl: text("file_url"),
     status: certStatusEnum("status").notNull().default("valid"),

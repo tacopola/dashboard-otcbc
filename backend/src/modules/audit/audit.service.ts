@@ -3,19 +3,15 @@ import * as auditRepository from "./audit.repository";
 import type { ListAuditLogQuery } from "./audit.schema";
 
 interface AuditEntry {
-  /** Dotted verb, e.g. "user.create", "auth.login_failed". */
+  // e.g. "user.create"
   action: string;
   entityType?: string;
   entityId?: number;
-  /** Human-readable, shown as-is in the IT portal. */
+  // Shown as-is in the IT portal
   summary: string;
 }
 
-/**
- * Records an action. A failure here is logged, never thrown: by the time we
- * audit, the action itself has already succeeded and must not be reported
- * to the user as failed.
- */
+// Saves an audit entry. Errors are only logged because the action already worked
 export async function record(actor: Actor | null, entry: AuditEntry, actorEmail?: string) {
   try {
     await auditRepository.insert({

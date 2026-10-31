@@ -4,7 +4,7 @@ import { useEmployees, type EmployeeType } from "@/features/employees/api";
 import { useEmployeeCertificates } from "./api";
 import { EmployeeCertsTable } from "./components/EmployeeCertsTable";
 
-/** Shared by the office-staff and worker certificate tabs. HR and Admin can both edit. */
+// Used by both the office staff and worker certificate tabs
 export function EmployeeCertsPage({
   employeeType,
   title,

@@ -1,8 +1,8 @@
 import { pgTable, serial, varchar, text, integer, timestamp, index } from "drizzle-orm/pg-core";
 import { users } from "./users";
 
-// Who did what, for the IT portal. The actor's email is copied in so entries
-// stay readable after the account is deleted.
+// Who did what (shown in the IT portal).
+// The email is copied so the entry still makes sense after the user is deleted
 export const auditLog = pgTable(
   "audit_log",
   {

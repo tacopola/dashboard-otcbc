@@ -1,8 +1,7 @@
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { ImportButton, ImportPanel } from "@/components/shared/ImportPanel";
 import { EMPLOYEE_IMPORT_COLUMNS, importEmployees } from "../import";
 import { EmployeeLink } from "@/components/shared/EmployeeLink";
-import { useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,15 +26,12 @@ import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells
 import { statusLabel } from "@/components/shared/StatusBadge";
 import { downloadReport, sheet } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
-import { errorMessage } from "@/lib/api";
-import { employeeCertificatesKey } from "@/features/employee-certificates/api";
-import { complianceKey } from "@/features/compliance/api";
-import { projectsKey } from "@/features/projects/api";
+import { useAction } from "@/lib/useAction";
+import { useRefresh } from "@/lib/useRefresh";
 import {
   createEmployee,
   updateEmployee,
   deleteEmployee,
-  employeesKey,
   workPassLabel,
   type Employee,
   type EmployeeType,
@@ -53,17 +49,16 @@ const emptyForm = {
   employeeType: "worker" as EmployeeType,
 };
 
-// Sites are assigned from Administrative → Projects & sites, not here.
+// Sites are assigned in Administrative > Projects & sites
 export function EmployeesTable({ employees }: { employees: Employee[] }) {
-  const queryClient = useQueryClient();
+  const refresh = useRefresh();
   const [importOpen, setImportOpen] = useState(false);
-  const refreshAfterImport = () => queryClient.invalidateQueries({ queryKey: employeesKey });
-  const [isPending, startTransition] = useTransition();
+  // Deleting an employee also deletes their certificates and affects site counts
+  const { run, isPending, error } = useAction("employees");
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState(emptyForm);
-  const [error, setError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -99,29 +94,12 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
     ]);
   }
 
-  async function refresh() {
-    // Deleting an employee also removes their certificate records, and site
-    // headcounts/compliance depend on who is deployed where.
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: employeesKey }),
-      queryClient.invalidateQueries({ queryKey: employeeCertificatesKey }),
-      queryClient.invalidateQueries({ queryKey: projectsKey }),
-      queryClient.invalidateQueries({ queryKey: complianceKey }),
-    ]);
-  }
-
   function handleAdd(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    startTransition(async () => {
-      try {
-        await createEmployee(form);
-        setForm(emptyForm);
-        await refresh();
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    run(
+      () => createEmployee(form),
+      () => setForm(emptyForm)
+    );
   }
 
   function startEdit(emp: Employee) {
@@ -135,30 +113,16 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
   }
 
   function handleSaveEdit(id: number) {
-    setError(null);
-    startTransition(async () => {
-      try {
-        await updateEmployee(id, editForm);
-        setEditingId(null);
-        await refresh();
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    run(
+      () => updateEmployee(id, editForm),
+      () => setEditingId(null)
+    );
   }
 
   function handleDelete(id: number) {
     if (!window.confirm("Delete this employee? This also removes their certification records."))
       return;
-    setError(null);
-    startTransition(async () => {
-      try {
-        await deleteEmployee(id);
-        await refresh();
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    run(() => deleteEmployee(id));
   }
 
   return (
@@ -191,7 +155,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
           columns={EMPLOYEE_IMPORT_COLUMNS}
           onImport={async (rows) => {
             const result = await importEmployees(rows);
-            await refreshAfterImport();
+            await refresh("employees");
             return result;
           }}
         />

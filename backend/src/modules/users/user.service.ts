@@ -21,10 +21,7 @@ async function getOrThrow(id: number) {
   return user;
 }
 
-/**
- * Refuses changes that would leave nobody able to sign in to the IT portal
- * (and therefore nobody able to manage accounts).
- */
+// Block changes that would leave no active IT account
 async function assertNotLastActiveIt(user: userRepository.PublicUser, change: string) {
   if (user.role === "it" && user.active && (await userRepository.countActiveWithRole("it")) <= 1) {
     throw new ConflictError(`Can't ${change} the last active IT account`);
@@ -117,7 +114,7 @@ export async function remove(actor: Actor, id: number) {
   });
 }
 
-/** For a lost phone: the account sets up a new authenticator at its next sign-in. */
+// Lost phone: they set up 2FA again at their next login
 export async function resetTwoFactor(actor: Actor, id: number) {
   const existing = await getOrThrow(id);
   await userRepository.update(id, { totpSecret: null, totpEnabled: false });

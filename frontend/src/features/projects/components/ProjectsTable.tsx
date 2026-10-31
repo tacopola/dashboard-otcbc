@@ -1,5 +1,4 @@
-import { Fragment, useState, useTransition } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { Fragment, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -22,17 +21,14 @@ import {
 } from "@/components/ui/table";
 import { DownloadButton } from "@/components/shared/DownloadButton";
 import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells";
-import { errorMessage } from "@/lib/api";
+import { useAction } from "@/lib/useAction";
 import { useRowSelection } from "@/lib/useRowSelection";
 import { useSessionUser } from "@/features/auth/api";
-import { complianceKey } from "@/features/compliance/api";
-import { employeesKey, type Employee } from "@/features/employees/api";
-import { equipmentKey } from "@/features/equipment/api";
+import type { Employee } from "@/features/employees/api";
 import {
   createProject,
   deleteProject,
   PROJECT_STATUS_LABELS,
-  projectsKey,
   updateProject,
   type Project,
   type ProjectInput,
@@ -61,23 +57,13 @@ export function ProjectsTable({
   employees: Employee[];
 }) {
   const user = useSessionUser();
-  const queryClient = useQueryClient();
   const selection = useRowSelection(projects.map((p) => p.id));
   const keyOf = (p: Project) => p.id;
-  const [isPending, startTransition] = useTransition();
+  // Deleting a site unassigns its employees and equipment
+  const { run, isPending, error, setError } = useAction("projects");
   const [form, setForm] = useState<ProjectInput>(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [workersOpenId, setWorkersOpenId] = useState<number | null>(null);
-
-  async function refresh() {
-    // Deleting a site unassigns its employees and equipment / machines.
-    await Promise.all(
-      [projectsKey, employeesKey, equipmentKey, complianceKey].map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey })
-      )
-    );
-  }
 
   function startEdit(p: Project) {
     setEditingId(p.id);
@@ -100,17 +86,7 @@ export function ProjectsTable({
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    startTransition(async () => {
-      try {
-        if (editingId) await updateProject(editingId, form);
-        else await createProject(form);
-        cancelEdit();
-        await refresh();
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    run(() => (editingId ? updateProject(editingId, form) : createProject(form)), cancelEdit);
   }
 
   function handleDelete(p: Project) {
@@ -120,15 +96,7 @@ export function ProjectsTable({
       )
     )
       return;
-    setError(null);
-    startTransition(async () => {
-      try {
-        await deleteProject(p.id);
-        await refresh();
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    run(() => deleteProject(p.id));
   }
 
   const field = (key: keyof ProjectInput) => ({

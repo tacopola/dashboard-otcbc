@@ -26,12 +26,12 @@ function formatDate(dateStr: string): string {
   });
 }
 
-/** What a reminder is about. Company certificates have no holder. */
+// What the reminder is about
 export interface ReminderItem {
   kind: "certification" | "inspection" | "work_pass" | "passport";
-  /** Certification type, equipment name, or work pass type ("Work Permit"). */
+  // Certificate type, equipment name or pass type
   name: string;
-  /** The employee, or null for company certificates and equipment. */
+  // Employee name, or null for company items
   holderName: string | null;
   expiryDate: string;
 }
@@ -89,7 +89,7 @@ function presentationFor(tier: NotificationTier): TierPresentation {
   }
 }
 
-/** "Alice Tan's OSHA 30 certification", "The Tower crane inspection", ... */
+// e.g. "Alice Tan's OSHA 30 certification"
 function phrase(item: ReminderItem): string {
   switch (item.kind) {
     case "certification":
@@ -103,7 +103,7 @@ function phrase(item: ReminderItem): string {
   }
 }
 
-// Inspections fall due (and become overdue); certificates and passes expire.
+// Inspections are "due", everything else "expires"
 function verbs(item: ReminderItem, tier: NotificationTier) {
   const isInspection = item.kind === "inspection";
   if (tier === "expired") {

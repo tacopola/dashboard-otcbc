@@ -14,7 +14,7 @@ export function LoginForm({ portal }: { portal: "staff" | "it" }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  // IT only: after the password, the second step (code / authenticator setup).
+  // IT only: the 2FA step after the password
   const [twoFactor, setTwoFactor] = useState<TwoFactorStep | null>(null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {

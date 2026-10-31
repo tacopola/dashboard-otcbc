@@ -50,7 +50,7 @@ export interface ProcurementItem {
   notes: string | null;
 }
 
-/** Form values; blank strings clear optional fields. */
+// Blank strings clear optional fields
 export interface ProcurementInput {
   category: ProcurementCategory;
   description: string;
@@ -81,7 +81,7 @@ export function useProcurementItems(category: ProcurementCategory) {
   });
 }
 
-/** Every trade at once (calendar). */
+// All trades (for the calendar)
 export function useAllProcurementItems(enabled = true) {
   return useQuery({
     queryKey: [...procurementKey, "all"],
@@ -110,7 +110,7 @@ export function deleteProcurementItem(id: number) {
   return api(`/procurement/${id}`, { method: "DELETE" });
 }
 
-// en-SG's currency format prints a bare "$"; spell out S$ to avoid ambiguity.
+// Show S$ instead of a plain $
 const amount = new Intl.NumberFormat("en-SG", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,

@@ -1,6 +1,6 @@
 import { pgEnum } from "drizzle-orm/pg-core";
 
-// admin/hr use the main app; it uses the separate IT portal (user management).
+// admin and hr use the main app, it uses the IT portal
 export const roleEnum = pgEnum("role", ["admin", "hr", "it"]);
 
 export const employeeTypeEnum = pgEnum("employee_type", ["office_staff", "worker"]);
@@ -14,8 +14,7 @@ export const notificationTypeEnum = pgEnum("notification_type", [
   "expired",
 ]);
 
-// Singapore work passes held by foreign employees. "local" = Singapore
-// citizen / PR: needs no pass, so no number or expiry. Null = not recorded yet.
+// Singapore work pass types. "local" = citizen/PR, no pass needed
 export const workPassTypeEnum = pgEnum("work_pass_type", [
   "work_permit",
   "s_pass",
@@ -34,7 +33,7 @@ export const equipmentCategoryEnum = pgEnum("equipment_category", [
   "other",
 ]);
 
-// Procurement is split by trade, as on a construction project.
+// Procurement trades
 export const procurementCategoryEnum = pgEnum("procurement_category", [
   "architectural",
   "structural",

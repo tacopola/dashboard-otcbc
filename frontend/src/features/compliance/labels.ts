@@ -21,7 +21,7 @@ export const DEPARTMENT_LABELS: Record<Department, string> = {
   administrative: "Administrative",
 };
 
-/** Where to go to act on an item. */
+// Page where the item can be fixed
 export function pageFor(item: Pick<ComplianceItem, "kind" | "employeeType">): string {
   switch (item.kind) {
     case "employee_certificate":

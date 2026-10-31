@@ -16,7 +16,7 @@ export async function findById(id: number) {
   return row;
 }
 
-/** One INSERT for all rows: either every row is created or none is. */
+// One insert, so it's all or nothing
 export function createMany(values: NewEquipment[]) {
   return db.insert(equipment).values(values).returning({ id: equipment.id });
 }

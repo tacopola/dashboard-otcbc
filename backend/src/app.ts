@@ -28,13 +28,13 @@ export function createApp() {
     next();
   });
 
-  // --- API ---
+  // API routes
   const api = express.Router();
   api.get("/health", (_req, res) => {
     res.json({ ok: true });
   });
   api.use("/auth", authRoutes);
-  // Everything below requires a signed-in user; each module adds its own role checks.
+  // Everything below needs a logged-in user
   api.use(authenticate);
   api.use("/users", userRoutes);
   api.use("/employees", employeeRoutes);
@@ -48,7 +48,7 @@ export function createApp() {
   api.use("/notifications", notificationRoutes);
   api.use("/audit-logs", auditRoutes);
 
-  // The API is the whole app — the frontend is served separately (nginx).
+  // The frontend is served by nginx, not here
   app.use("/api", api);
   app.use(notFoundHandler);
 

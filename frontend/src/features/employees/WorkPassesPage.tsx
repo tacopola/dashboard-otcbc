@@ -2,7 +2,7 @@ import { EmployeeCertsSkeleton, LoadError } from "@/components/shared/PageSkelet
 import { useEmployees, type EmployeeType } from "./api";
 import { WorkPassesTable } from "./components/WorkPassesTable";
 
-/** Work passes for one group: office staff or workers. */
+// Work passes for office staff or workers
 export function WorkPassesPage({
   employeeType,
   title,

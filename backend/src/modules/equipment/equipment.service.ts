@@ -47,7 +47,7 @@ export async function create(actor: Actor, input: CreateEquipmentInput, file?: U
   return item;
 }
 
-/** Recording a new inspection = updating the dates (and optionally uploading the new certificate). */
+// New inspection = update the dates (and maybe upload the certificate)
 export async function update(
   actor: Actor,
   id: number,
@@ -102,7 +102,7 @@ export async function getFile(id: number) {
   return file;
 }
 
-/** Bulk create from a spreadsheet; the site is matched by project code. */
+// Import from Excel, site matched by project code
 export async function importMany(actor: Actor, rows: ImportEquipmentRow[]) {
   const projectIdByCode = new Map(
     (await projectRepository.listCodes()).map((p) => [p.code.toLowerCase(), p.id])

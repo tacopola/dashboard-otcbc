@@ -1,14 +1,11 @@
 import { z } from "zod";
 
-/** `/:id` route parameter — every table uses serial integer primary keys. */
+// /:id route param
 export const idParamsSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
 
-/**
- * Optional text field from a form: blank/whitespace becomes null so that
- * clearing an input in the UI clears the column, rather than storing "".
- */
+// Optional text, blank becomes null
 export function optionalText(max = 255) {
   return z
     .string()
@@ -18,28 +15,22 @@ export function optionalText(max = 255) {
     .transform((v) => (v ? v : null));
 }
 
-/** "YYYY-MM-DD", the format of Postgres `date` columns and `<input type="date">`. */
+// Date as YYYY-MM-DD
 export const isoDate = z.iso.date();
 
-/**
- * Optional positive integer from a multipart form field, where an unfilled
- * input arrives as "" — treated the same as absent.
- */
+// Optional number from a form, "" counts as empty
 export const optionalPositiveInt = z.preprocess(
   (v) => (v === "" || v === null ? undefined : v),
   z.coerce.number().int().positive().optional()
 );
 
-/** Optional date from a form: blank becomes null (clears the column). */
+// Optional date, blank becomes null
 export const optionalIsoDate = z.preprocess(
   (v) => (v === "" ? null : v),
   isoDate.nullish().transform((v) => v ?? null)
 );
 
-/**
- * Optional reference to another row (e.g. a project). Blank or null clears
- * it; omitted (on an update) leaves it unchanged.
- */
+// Optional id: blank clears it, missing leaves it as is
 export const optionalId = z.preprocess(
   (v) => (v === "" ? null : v),
   z.coerce

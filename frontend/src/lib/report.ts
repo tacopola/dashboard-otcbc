@@ -1,12 +1,12 @@
-/** A spreadsheet column: header text and how to read the cell from a row. */
+// A spreadsheet column: header and how to get the value
 interface ReportColumn<T> {
   header: string;
   value: (row: T) => string | number | null | undefined;
-  /** In characters; defaults to fit the header. */
+  // Width in characters, defaults to the header length
   width?: number;
 }
 
-/** One worksheet, already turned into plain cells. */
+// One sheet, already turned into cells
 export interface ReportSheet {
   name: string;
   widths: number[];
@@ -24,7 +24,7 @@ export function sheet<T>(name: string, rows: T[], columns: ReportColumn<T>[]): R
   };
 }
 
-// Excel sheet names: max 31 chars, none of \ / ? * [ ] :
+// Excel sheet names: max 31 chars, no \ / ? * [ ] :
 const sheetName = (name: string) => name.replace(/[\\/?*[\]:]/g, "-").slice(0, 31);
 
 const fileSlug = (name: string) =>
@@ -33,9 +33,9 @@ const fileSlug = (name: string) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 
-/** Builds an .xlsx workbook in the browser and downloads it as "<name>-<date>.xlsx". */
+// Builds the .xlsx in the browser and downloads it as <name>-<date>.xlsx
 export async function downloadReport(name: string, sheets: ReportSheet[]) {
-  // Loaded on demand: the spreadsheet writer is only needed when someone downloads.
+  // Only load the Excel library when someone downloads
   const { default: writeXlsxFile } = await import("write-excel-file/browser");
   const date = new Date().toISOString().slice(0, 10);
   await writeXlsxFile(
@@ -50,5 +50,5 @@ export async function downloadReport(name: string, sheets: ReportSheet[]) {
   ).toFile(`${fileSlug(name)}-${date}.xlsx`);
 }
 
-/** "Yes"/"No" for boolean-ish report cells. */
+// "Yes" or "No"
 export const yesNo = (value: unknown) => (value ? "Yes" : "No");

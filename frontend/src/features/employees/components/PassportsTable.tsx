@@ -1,6 +1,5 @@
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState } from "react";
 import { EmployeeLink } from "@/components/shared/EmployeeLink";
-import { useQueryClient } from "@tanstack/react-query";
 import { ComplianceBar } from "@/components/shared/ComplianceBar";
 import { StatusBadge, statusLabel } from "@/components/shared/StatusBadge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -25,9 +24,8 @@ import { DownloadButton } from "@/components/shared/DownloadButton";
 import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells";
 import { downloadReport, sheet } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
-import { errorMessage } from "@/lib/api";
-import { complianceKey } from "@/features/compliance/api";
-import { employeesKey, updatePassport, type Employee, type PassportInput } from "../api";
+import { useAction } from "@/lib/useAction";
+import { updatePassport, type Employee, type PassportInput } from "../api";
 
 const emptyForm: PassportInput = {
   passportNumber: "",
@@ -36,15 +34,13 @@ const emptyForm: PassportInput = {
   passportExpiry: "",
 };
 
-/** Passport details and expiry for every employee; edit a row to record or renew one. */
+// Passports for all employees. Edit a row to add or renew
 export function PassportsTable({ employees }: { employees: Employee[] }) {
-  const queryClient = useQueryClient();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending, error } = useAction("employees");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState(emptyForm);
-  const [error, setError] = useState<string | null>(null);
 
   const recorded = employees.filter((e) => e.passportExpiry);
   const counts = {
@@ -103,19 +99,10 @@ export function PassportsTable({ employees }: { employees: Employee[] }) {
   }
 
   function handleSave(id: number) {
-    setError(null);
-    startTransition(async () => {
-      try {
-        await updatePassport(id, form);
-        setEditingId(null);
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: employeesKey }),
-          queryClient.invalidateQueries({ queryKey: complianceKey }),
-        ]);
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    run(
+      () => updatePassport(id, form),
+      () => setEditingId(null)
+    );
   }
 
   const field = (key: keyof PassportInput, label: string, type = "text") => (

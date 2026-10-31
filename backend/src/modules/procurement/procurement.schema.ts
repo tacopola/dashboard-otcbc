@@ -16,7 +16,7 @@ const procurementStatusSchema = z.enum([
   "cancelled",
 ]);
 
-/** Optional money amount: blank clears it. */
+// Optional amount, blank clears it
 const optionalAmount = z.preprocess(
   (v) => (v === "" ? null : v),
   z.coerce

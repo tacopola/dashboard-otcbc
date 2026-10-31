@@ -10,8 +10,8 @@ export default defineConfig({
   },
   server: {
     port: 5173,
-    // The backend runs separately on :3000. Proxying keeps /api same-origin,
-    // so the session cookie works exactly as it does behind nginx in production.
+    // The backend runs on :3000. The proxy keeps /api on the same origin,
+    // so the login cookie works like it does behind nginx
     proxy: { "/api": "http://localhost:3000" },
   },
 });

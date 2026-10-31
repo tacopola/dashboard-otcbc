@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { CertStatus } from "@/components/shared/StatusBadge";
 
-// Shown as "Equipment / Machine" in the UI.
+// Shown as "Equipment / Machine"
 export type EquipmentCategory =
   "lifting" | "earthmoving" | "vehicle" | "scaffolding" | "power_tool" | "other";
 
@@ -35,7 +35,7 @@ export function useEquipment() {
   return useQuery({ queryKey: equipmentKey, queryFn: () => api<Equipment[]>("/equipment") });
 }
 
-/** Multipart: name, category, identifier, projectId, lastInspectionDate, nextInspectionDate, notes, file. */
+// Multipart form, can include the inspection certificate
 export function createEquipment(data: FormData) {
   return api<Equipment>("/equipment", { method: "POST", body: data });
 }

@@ -28,7 +28,7 @@ const TIERS: Record<
   expired: { label: "Expired / overdue", variant: "destructive" },
 };
 
-// Log rows have no id of their own; this combination is unique.
+// Log rows have no id, this combination is unique
 const entryKey = (e: ReminderLogEntry) =>
   `${e.kind}-${e.recordId}-${e.expiryDate}-${e.tier}-${e.notifiedAt}`;
 

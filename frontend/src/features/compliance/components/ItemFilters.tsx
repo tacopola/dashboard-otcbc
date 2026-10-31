@@ -28,7 +28,7 @@ export function applyItemFilters(items: ComplianceItem[], f: ItemFilterState) {
     );
 }
 
-/** Search + type + status filters shared by the Renewals and All certificates pages. */
+// Search, type and status filters
 export function ItemFilters({
   value,
   onChange,

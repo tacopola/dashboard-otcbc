@@ -9,15 +9,15 @@ import {
   projects,
 } from "../../db/schema";
 
-// An employee can be on several projects: their project names, comma-separated.
+// An employee's project names, comma separated
 const employeeProjectNames = sql<string | null>`(
   select string_agg(p.name, ', ' order by p.name)
   from employee_projects ep join projects p on p.id = ep.project_id
   where ep.employee_id = ${employees.id}
 )`;
 
-// Read-only queries across modules for the compliance views. Small company,
-// small tables: everything is loaded and filtered in the service.
+// Read-only queries for the compliance pages.
+// The tables are small, so the service does the filtering
 
 export function employeeCertificates() {
   return db

@@ -14,7 +14,7 @@ import { sql } from "drizzle-orm";
 import { procurementCategoryEnum, procurementStatusEnum } from "./enums";
 import { projects } from "./projects";
 
-// Material / service purchases, from request through delivery.
+// Purchases, from request to delivery
 export const procurementItems = pgTable(
   "procurement_items",
   {
@@ -25,7 +25,7 @@ export const procurementItems = pgTable(
     supplier: varchar("supplier", { length: 255 }),
     quantity: numeric("quantity", { precision: 12, scale: 2, mode: "number" }).notNull(),
     unit: varchar("unit", { length: 30 }).notNull(),
-    // SGD, excluding GST. Unknown until quoted.
+    // SGD before GST, empty until quoted
     unitPrice: numeric("unit_price", { precision: 12, scale: 2, mode: "number" }),
     poNumber: varchar("po_number", { length: 50 }),
     requiredBy: date("required_by"),

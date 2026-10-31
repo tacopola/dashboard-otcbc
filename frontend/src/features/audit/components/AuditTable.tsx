@@ -32,7 +32,7 @@ export function AuditTable({
 }: {
   entries: AuditEntry[];
   compact?: boolean;
-  /** Adds row checkboxes (for downloads). */
+  // Adds row checkboxes
   selection?: RowSelection<number>;
 }) {
   return (

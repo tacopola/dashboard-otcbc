@@ -9,7 +9,7 @@ export interface UserAccount {
   role: Role;
   active: boolean;
   lastLoginAt: string | null;
-  /** IT accounts: authenticator app set up for two-factor sign-in. */
+  // IT accounts: 2FA is set up
   totpEnabled: boolean;
   createdAt: string;
 }
@@ -49,7 +49,7 @@ export function resetUserPassword(id: number, password: string) {
   return api(`/users/${id}/reset-password`, { method: "POST", body: { password } });
 }
 
-/** Lost phone: the account sets up a new authenticator at its next sign-in. */
+// Lost phone: they set up 2FA again at their next login
 export function resetUserTwoFactor(id: number) {
   return api(`/users/${id}/reset-2fa`, { method: "POST" });
 }
@@ -58,7 +58,7 @@ export function deleteUser(id: number) {
   return api(`/users/${id}`, { method: "DELETE" });
 }
 
-/** A readable temporary password for a new account or reset (12 chars, no look-alikes). */
+// Random 12-character password without look-alike characters
 export function generatePassword(): string {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789";
   const bytes = crypto.getRandomValues(new Uint32Array(12));

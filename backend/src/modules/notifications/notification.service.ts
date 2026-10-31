@@ -23,23 +23,17 @@ const TIER_THRESHOLDS: { tier: NotificationTier; maxDays: number }[] = [
   { tier: "expired", maxDays: 0 },
 ];
 
-/**
- * Which notification tiers apply for a given number of days-until-expiry.
- * Returns every tier whose threshold has been reached (not just an exact
- * day match), so a tier is still caught the next run even if the cron
- * missed the exact day it fell on. Callers dedupe against the notification
- * logs so a tier is still only ever sent once per record (and expiry date).
- */
+// Which reminder tiers apply for this many days left.
+// Returns every tier already reached, so a missed day still gets sent later
 export function tiersDueForDays(days: number): NotificationTier[] {
   return TIER_THRESHOLDS.filter((t) => days <= t.maxDays).map((t) => t.tier);
 }
 
-/** One kind of thing that gets reminders, and how to dedupe/log it. */
+// A type of item that gets reminders, and how to log them
 interface ReminderSource {
   rows: (ReminderItem & { id: number })[];
-  // Certificate records never change their expiry date, so their logs key on
-  // (record, tier). Equipment, work passes and passports are renewed in place, so theirs
-  // also key on the expiry date — a renewal starts a fresh round of reminders.
+  // Certificates never change their expiry, so they're logged per tier.
+  // Equipment, passes and passports get renewed, so the expiry date is part of the key
   keyedByExpiry: boolean;
   listSent: (ids: number[]) => Promise<{ id: number; tier: string; expiryDate?: string }[]>;
   log: (id: number, expiryDate: string, tier: NotificationTier) => Promise<void>;
@@ -108,9 +102,7 @@ async function loadSources(): Promise<ReminderSource[]> {
   ];
 }
 
-// Recipients are every active admin/HR account — never the tracked employee
-// (no login of their own) and never IT.
-/** Emails every recipient; returns how many were actually accepted by the mail service. */
+// Reminders only go to active admin and HR users
 async function sendToAll(recipients: string[], tier: NotificationTier, item: ReminderItem) {
   const subject = subjectFor(tier, item);
   const text = textFor(tier, item);
@@ -122,18 +114,15 @@ async function sendToAll(recipients: string[], tier: NotificationTier, item: Rem
       await sendEmail({ to, subject, text, html });
       delivered++;
     } catch (err) {
-      // One bad/rejected recipient shouldn't stop the rest of the batch.
+      // One bad address shouldn't stop the rest
       console.error(`[notification] failed to email ${to}:`, err);
     }
   }
   return delivered;
 }
 
-/**
- * Finds employee/company certificates, equipment inspections, work passes and passports
- * that have reached a 30/14/7-day or expiry milestone, and emails every
- * admin/HR account — skipping any tier already sent for that record.
- */
+// Finds items at 30/14/7 days or expired and emails admin/HR,
+// skipping ones already sent
 export async function runExpiryNotificationScan() {
   const [sources, recipientRows] = await Promise.all([
     loadSources(),
@@ -144,7 +133,7 @@ export async function runExpiryNotificationScan() {
   let sent = 0;
   if (recipients.length === 0) return { scanned, sent };
   if (!env.RESEND_API_KEY) {
-    // Without a key every send fails; skip so nothing is marked as sent.
+    // No API key, so skip (and don't mark anything as sent)
     console.warn("[notification] RESEND_API_KEY is not set — reminder emails skipped.");
     return { scanned, sent };
   }
@@ -160,8 +149,7 @@ export async function runExpiryNotificationScan() {
     for (const { row, tier } of due) {
       const key = sentKey(row.id, tier, source.keyedByExpiry ? row.expiryDate : undefined);
       if (sentKeys.has(key)) continue;
-      // Only record the milestone once someone actually received it; if the
-      // mail service is down, the next scan tries again.
+      // Only log it if an email went out, so it retries next time
       if ((await sendToAll(recipients, tier, row)) === 0) continue;
       await source.log(row.id, row.expiryDate, tier);
       sentKeys.add(key);
@@ -172,13 +160,13 @@ export async function runExpiryNotificationScan() {
   return { scanned, sent };
 }
 
-/** The daily job: persist today's statuses, then send any due reminders. */
+// Daily job: update statuses, then send reminders
 export async function runDailyExpiryCheck() {
   await notificationRepository.refreshAllStatuses();
   return runExpiryNotificationScan();
 }
 
-/** Most recent reminders sent, newest first, for departments the role can access. */
+// Latest reminders sent, for the departments this role can see
 export async function listRecentlySent(role: Role, limit = 200) {
   const r = await notificationRepository.listRecentlySent(limit);
   const entries = [

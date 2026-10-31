@@ -13,7 +13,7 @@ export function PageHeader({
 }: {
   title: string;
   description?: string;
-  /** Sub-pages of a department, shown as tabs under the title. */
+  // Department sub-pages, shown as tabs
   tabs?: PageTab[];
   actions?: React.ReactNode;
 }) {
