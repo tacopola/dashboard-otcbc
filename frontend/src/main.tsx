@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import { QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { ApiError } from "@/lib/api";
 import { currentUserKey } from "@/features/auth/api";
 import { AppRoutes } from "./routes";
@@ -27,6 +28,8 @@ createRoot(document.getElementById("root")!).render(
       <BrowserRouter>
         <AppRoutes />
       </BrowserRouter>
+      {/* Only in npm run dev, left out of the production build */}
+      {import.meta.env.DEV && <ReactQueryDevtools />}
     </QueryClientProvider>
   </StrictMode>
 );

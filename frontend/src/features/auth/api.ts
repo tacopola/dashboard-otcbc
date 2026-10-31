@@ -48,6 +48,8 @@ export function useAuthActions() {
         method: "POST",
         body: { email, password },
       });
+      // Drop anything cached from the previous user
+      queryClient.clear();
       queryClient.setQueryData(currentUserKey, user);
     },
     // IT login step 1. Step 2 is verifyItCode
@@ -59,6 +61,7 @@ export function useAuthActions() {
         method: "POST",
         body: { code },
       });
+      queryClient.clear();
       queryClient.setQueryData(currentUserKey, user);
     },
     async logout() {

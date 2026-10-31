@@ -1,5 +1,4 @@
-import { useState, useTransition } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,17 +14,8 @@ import { DownloadButton } from "@/components/shared/DownloadButton";
 import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells";
 import { downloadReport, sheet } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
-import { errorMessage } from "@/lib/api";
-import { employeeCertificatesKey } from "@/features/employee-certificates/api";
-import { companyCertificatesKey } from "@/features/company-certificates/api";
-import { complianceKey } from "@/features/compliance/api";
-import {
-  createCertType,
-  updateCertType,
-  deleteCertType,
-  certTypesKey,
-  type CertType,
-} from "../api";
+import { useAction } from "@/lib/useAction";
+import { createCertType, updateCertType, deleteCertType, type CertType } from "../api";
 
 type CertTypeForm = { name: string; issuingBody: string; validityMonths: string };
 
@@ -34,8 +24,7 @@ function toInput(f: CertTypeForm) {
 }
 
 export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
-  const queryClient = useQueryClient();
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending, error } = useAction("certTypes");
   const [form, setForm] = useState<CertTypeForm>({ name: "", issuingBody: "", validityMonths: "" });
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState<CertTypeForm>({
@@ -43,7 +32,6 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
     issuingBody: "",
     validityMonths: "",
   });
-  const [error, setError] = useState<string | null>(null);
 
   const selection = useRowSelection(certTypes.map((ct) => ct.id));
   const keyOf = (ct: CertType) => ct.id;
@@ -58,28 +46,12 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
     ]);
   }
 
-  async function refresh() {
-    // Deleting a type also deletes its records
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: certTypesKey }),
-      queryClient.invalidateQueries({ queryKey: employeeCertificatesKey }),
-      queryClient.invalidateQueries({ queryKey: companyCertificatesKey }),
-      queryClient.invalidateQueries({ queryKey: complianceKey }),
-    ]);
-  }
-
   function handleAdd(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    startTransition(async () => {
-      try {
-        await createCertType(toInput(form));
-        setForm({ name: "", issuingBody: "", validityMonths: "" });
-        await refresh();
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    run(
+      () => createCertType(toInput(form)),
+      () => setForm({ name: "", issuingBody: "", validityMonths: "" })
+    );
   }
 
   function startEdit(ct: CertType) {
@@ -92,29 +64,15 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
   }
 
   function handleSaveEdit(id: number) {
-    setError(null);
-    startTransition(async () => {
-      try {
-        await updateCertType(id, toInput(editForm));
-        setEditingId(null);
-        await refresh();
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    run(
+      () => updateCertType(id, toInput(editForm)),
+      () => setEditingId(null)
+    );
   }
 
   function handleDelete(id: number) {
     if (!window.confirm("Delete this certification type?")) return;
-    setError(null);
-    startTransition(async () => {
-      try {
-        await deleteCertType(id);
-        await refresh();
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    run(() => deleteCertType(id));
   }
 
   return (

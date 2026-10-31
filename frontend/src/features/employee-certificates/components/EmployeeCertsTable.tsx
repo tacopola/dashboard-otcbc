@@ -1,8 +1,7 @@
-import { Fragment, useMemo, useState, useTransition } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { ImportButton, ImportPanel } from "@/components/shared/ImportPanel";
 import { CERTIFICATE_IMPORT_COLUMNS, importCertificates } from "../import";
 import { EmployeeLink } from "@/components/shared/EmployeeLink";
-import { useQueryClient } from "@tanstack/react-query";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import { StatusBadge, statusLabel, type CertStatus } from "@/components/shared/StatusBadge";
 import { DownloadButton } from "@/components/shared/DownloadButton";
@@ -29,15 +28,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { errorMessage } from "@/lib/api";
-import { complianceKey } from "@/features/compliance/api";
+import { useAction } from "@/lib/useAction";
+import { useRefresh } from "@/lib/useRefresh";
 import type { CertType } from "@/features/certification-types/api";
 import type { Employee } from "@/features/employees/api";
 import {
   createEmployeeCertificate,
   deleteEmployeeCertificate,
   employeeCertificateFileUrl,
-  employeeCertificatesKey,
   type EmployeeCertificate,
 } from "../api";
 
@@ -65,23 +63,12 @@ export function EmployeeCertsTable({
   records: EmployeeCertificate[];
   certTypes: CertType[];
 }) {
-  const queryClient = useQueryClient();
+  const refresh = useRefresh();
   const [importOpen, setImportOpen] = useState(false);
-  const refreshAfterImport = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: employeeCertificatesKey }),
-      queryClient.invalidateQueries({ queryKey: complianceKey }),
-    ]);
-  const refresh = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: employeeCertificatesKey }),
-      queryClient.invalidateQueries({ queryKey: complianceKey }),
-    ]);
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending, error } = useAction("employeeCertificates");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [expandedId, setExpandedId] = useState<number | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   const [employeeId, setEmployeeId] = useState("");
   const [entries, setEntries] = useState<CertEntry[]>([emptyEntry()]);
@@ -171,9 +158,8 @@ export function EmployeeCertsTable({
 
   function handleSubmitAll(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
-    startTransition(async () => {
-      try {
+    run(
+      async () => {
         for (const entry of entries) {
           if (!entry.certificationId || !entry.issueDate) continue;
           const data = new FormData();
@@ -185,27 +171,17 @@ export function EmployeeCertsTable({
           if (entry.file) data.set("file", entry.file);
           await createEmployeeCertificate(data);
         }
+      },
+      () => {
         setEmployeeId("");
         setEntries([emptyEntry()]);
-      } catch (err) {
-        setError(errorMessage(err));
       }
-      // Refresh even if some failed, the earlier ones may have saved
-      await refresh();
-    });
+    );
   }
 
   function handleDeleteRecord(id: number) {
     if (!window.confirm("Delete this certification record?")) return;
-    setError(null);
-    startTransition(async () => {
-      try {
-        await deleteEmployeeCertificate(id);
-        await refresh();
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    run(() => deleteEmployeeCertificate(id));
   }
 
   return (
@@ -385,7 +361,7 @@ export function EmployeeCertsTable({
             columns={CERTIFICATE_IMPORT_COLUMNS}
             onImport={async (rows) => {
               const result = await importCertificates(rows);
-              await refreshAfterImport();
+              await refresh("employeeCertificates");
               return result;
             }}
           />

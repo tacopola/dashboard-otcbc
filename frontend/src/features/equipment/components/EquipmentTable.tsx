@@ -1,7 +1,6 @@
-import { useMemo, useRef, useState, useTransition } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ImportButton, ImportPanel } from "@/components/shared/ImportPanel";
 import { EQUIPMENT_IMPORT_COLUMNS, importEquipment } from "../import";
-import { useQueryClient } from "@tanstack/react-query";
 import { ComplianceBar } from "@/components/shared/ComplianceBar";
 import { StatusBadge, statusLabel } from "@/components/shared/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -27,16 +26,15 @@ import { DownloadButton } from "@/components/shared/DownloadButton";
 import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells";
 import { downloadReport, sheet } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
-import { errorMessage } from "@/lib/api";
-import { complianceKey } from "@/features/compliance/api";
-import { projectsKey, type Project } from "@/features/projects/api";
+import { useAction } from "@/lib/useAction";
+import { useRefresh } from "@/lib/useRefresh";
+import type { Project } from "@/features/projects/api";
 import { ProjectSelect } from "@/features/projects/components/ProjectSelect";
 import {
   CATEGORY_LABELS,
   createEquipment,
   deleteEquipment,
   equipmentFileUrl,
-  equipmentKey,
   updateEquipment,
   type Equipment,
   type EquipmentCategory,
@@ -59,22 +57,15 @@ export function EquipmentTable({
   equipment: Equipment[];
   projects: Project[];
 }) {
-  const queryClient = useQueryClient();
+  const refresh = useRefresh();
   const [importOpen, setImportOpen] = useState(false);
-  const refreshAfterImport = () =>
-    Promise.all(
-      [equipmentKey, projectsKey, complianceKey].map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey })
-      )
-    );
-  const [isPending, startTransition] = useTransition();
+  const { run, isPending, error, setError } = useAction("equipment");
   const [form, setForm] = useState(emptyForm);
   const [file, setFile] = useState<File | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
-  const [error, setError] = useState<string | null>(null);
 
   const counts = {
     valid: equipment.filter((e) => e.status === "valid").length,
@@ -140,43 +131,17 @@ export function EquipmentTable({
     });
   }
 
-  async function refresh() {
-    await Promise.all(
-      [equipmentKey, projectsKey, complianceKey].map((queryKey) =>
-        queryClient.invalidateQueries({ queryKey })
-      )
-    );
-  }
-
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    setError(null);
     const data = new FormData();
     for (const [key, value] of Object.entries(form)) data.set(key, value);
     if (file) data.set("file", file);
-    startTransition(async () => {
-      try {
-        if (editingId) await updateEquipment(editingId, data);
-        else await createEquipment(data);
-        resetForm();
-        await refresh();
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    run(() => (editingId ? updateEquipment(editingId, data) : createEquipment(data)), resetForm);
   }
 
   function handleDelete(e: Equipment) {
     if (!window.confirm(`Delete ${e.name}?`)) return;
-    setError(null);
-    startTransition(async () => {
-      try {
-        await deleteEquipment(e.id);
-        await refresh();
-      } catch (err) {
-        setError(errorMessage(err));
-      }
-    });
+    run(() => deleteEquipment(e.id));
   }
 
   return (
@@ -343,7 +308,7 @@ export function EquipmentTable({
             columns={EQUIPMENT_IMPORT_COLUMNS}
             onImport={async (rows) => {
               const result = await importEquipment(rows);
-              await refreshAfterImport();
+              await refresh("equipment");
               return result;
             }}
           />
