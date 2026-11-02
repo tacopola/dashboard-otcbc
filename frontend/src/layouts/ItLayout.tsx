@@ -14,11 +14,11 @@ export function ItLayout() {
   const { data: user, isPending } = useCurrentUser();
 
   if (isPending) return null;
-  if (!user) return <Navigate to="/it/login" replace />;
+  if (!user) return <Navigate to="/login" replace />;
   if (user.role !== "it") return <Navigate to="/" replace />;
 
   return (
-    <AppShell user={user} nav={NAV} portalLabel="IT portal" loginPath="/it/login">
+    <AppShell user={user} nav={NAV} portalLabel="IT portal" loginPath="/login">
       <Outlet />
     </AppShell>
   );

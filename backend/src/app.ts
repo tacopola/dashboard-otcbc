@@ -2,6 +2,8 @@ import express from "express";
 import cookieParser from "cookie-parser";
 import { authenticate } from "./middleware/auth.middleware";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware";
+import { sameOriginOnly } from "./middleware/origin.middleware";
+import { requestTransaction } from "./middleware/transaction.middleware";
 import authRoutes from "./modules/auth/auth.routes";
 import userRoutes from "./modules/users/user.routes";
 import employeeRoutes from "./modules/employees/employee.routes";
@@ -14,6 +16,7 @@ import procurementRoutes from "./modules/procurement/procurement.routes";
 import complianceRoutes from "./modules/compliance/compliance.routes";
 import notificationRoutes from "./modules/notifications/notification.routes";
 import auditRoutes from "./modules/audit/audit.routes";
+import settingsRoutes from "./modules/settings/settings.routes";
 
 export function createApp() {
   const app = express();
@@ -30,6 +33,8 @@ export function createApp() {
 
   // API routes
   const api = express.Router();
+  // CSRF check, then one transaction per request (a change and its audit entry together)
+  api.use(sameOriginOnly, requestTransaction);
   api.get("/health", (_req, res) => {
     res.json({ ok: true });
   });
@@ -47,6 +52,7 @@ export function createApp() {
   api.use("/compliance", complianceRoutes);
   api.use("/notifications", notificationRoutes);
   api.use("/audit-logs", auditRoutes);
+  api.use("/settings", settingsRoutes);
 
   // The frontend is served by nginx, not here
   app.use("/api", api);

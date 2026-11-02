@@ -1,68 +1,120 @@
 import type { Request, Response } from "express";
-import { BadRequestError, UnauthorizedError } from "../../lib/errors";
+import { BadRequestError } from "../../lib/errors";
+import { clearCookieOptions, SESSION_COOKIE, sessionCookieOptions } from "../../lib/session";
+import { currentUser, requestContext as contextOf } from "../../middleware/auth.middleware";
 import {
-  SESSION_COOKIE,
-  sessionCookieOptions,
-  signSessionToken,
-  signTwoFactorToken,
-  TWO_FACTOR_COOKIE,
-  twoFactorCookieOptions,
-  verifyTwoFactorToken,
-  type SessionUser,
-} from "../../lib/session";
-import { currentUser } from "../../middleware/auth.middleware";
-import { loginSchema, twoFactorSchema } from "./auth.schema";
+  codeSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  recoveryCodeSchema,
+  setPasswordSchema,
+} from "./auth.schema";
 import * as authService from "./auth.service";
 
-function parseLogin(body: unknown) {
-  const parsed = loginSchema.safeParse(body);
-  if (!parsed.success) {
-    throw new BadRequestError("Enter a valid email and password (min 8 characters).");
-  }
+const sessionToken = (req: Request): string | undefined => req.cookies?.[SESSION_COOKIE];
+
+function setSession(res: Response, token: string) {
+  res.cookie(SESSION_COOKIE, token, sessionCookieOptions);
+}
+
+function parse<T>(
+  schema: { safeParse(v: unknown): { success: true; data: T } | { success: false } },
+  body: unknown,
+  message: string
+): T {
+  const parsed = schema.safeParse(body);
+  if (!parsed.success) throw new BadRequestError(message);
   return parsed.data;
 }
 
-function startSession(res: Response, user: SessionUser) {
-  res.cookie(SESSION_COOKIE, signSessionToken(user), sessionCookieOptions);
-}
+const CODE_MESSAGE = "Enter the 6-digit code from your authenticator app.";
 
-const { maxAge: _maxAge, ...clearCookieOptions } = sessionCookieOptions;
-
-// Main app login (admin, hr)
+// Password step. Without MFA it signs in (returns the user); with MFA it
+// returns { step: "verify" | "setup" } and the code goes to /mfa/verify
 export async function login(req: Request, res: Response) {
-  const user = await authService.verifyPassword(parseLogin(req.body), "staff", req.ip);
-  const signedIn = await authService.completeSignIn(user, "staff", req.ip);
-  startSession(res, signedIn);
-  res.json(signedIn);
+  const input = parse(
+    loginSchema,
+    req.body,
+    "Enter a valid email and password (min 8 characters)."
+  );
+  const { token, ...result } = await authService.signIn(input, contextOf(req), sessionToken(req));
+  setSession(res, token);
+  res.json("user" in result ? result.user : result);
 }
 
-// IT login step 1: password
-export async function itLogin(req: Request, res: Response) {
-  const user = await authService.verifyPassword(parseLogin(req.body), "it", req.ip);
-  const next = await authService.startTwoFactor(user);
-  res.cookie(TWO_FACTOR_COOKIE, signTwoFactorToken(user.id), twoFactorCookieOptions);
-  res.json(next);
+export async function verifyMfa(req: Request, res: Response) {
+  const { code } = parse(codeSchema, req.body, CODE_MESSAGE);
+  const { token, user, recoveryCodes } = await authService.verifyMfa(
+    sessionToken(req),
+    code,
+    contextOf(req)
+  );
+  setSession(res, token);
+  res.json({ ...user, ...(recoveryCodes ? { recoveryCodes } : {}) });
 }
 
-// IT login step 2: 2FA code
-export async function itVerify(req: Request, res: Response) {
-  const userId = verifyTwoFactorToken(req.cookies?.[TWO_FACTOR_COOKIE]);
-  if (!userId) throw new UnauthorizedError("Your sign-in expired. Enter your password again.");
-  const parsed = twoFactorSchema.safeParse(req.body);
-  if (!parsed.success) {
-    throw new BadRequestError("Enter the 6-digit code from your authenticator app.");
-  }
-  const signedIn = await authService.verifyTwoFactor(userId, parsed.data.code, req.ip);
-  res.clearCookie(TWO_FACTOR_COOKIE, clearCookieOptions);
-  startSession(res, signedIn);
-  res.json(signedIn);
+export async function recoverMfa(req: Request, res: Response) {
+  const { code } = parse(recoveryCodeSchema, req.body, "Enter one of your recovery codes.");
+  const { token, user, recoveryCodesLeft } = await authService.recoverMfa(
+    sessionToken(req),
+    code,
+    contextOf(req)
+  );
+  setSession(res, token);
+  res.json({ ...user, recoveryCodesLeft });
 }
 
-export function logout(_req: Request, res: Response) {
+export async function logout(req: Request, res: Response) {
+  await authService.signOut(sessionToken(req), contextOf(req));
   res.clearCookie(SESSION_COOKIE, clearCookieOptions);
   res.status(204).end();
 }
 
 export async function me(req: Request, res: Response) {
   res.json(await authService.getCurrentUser(currentUser(req).id));
+}
+
+export async function forgotPassword(req: Request, res: Response) {
+  const { email } = parse(forgotPasswordSchema, req.body, "Enter a valid email address.");
+  await authService.forgotPassword(email);
+  res.status(204).end();
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  const { token, password } = setPasswordSchema.parse(req.body);
+  await authService.resetPassword(token, password, contextOf(req));
+  res.clearCookie(SESSION_COOKIE, clearCookieOptions);
+  res.status(204).end();
+}
+
+export async function acceptInvite(req: Request, res: Response) {
+  const { token, password } = setPasswordSchema.parse(req.body);
+  await authService.acceptInvite(token, password, contextOf(req));
+  res.status(204).end();
+}
+
+// Account security (signed in)
+
+export async function mfaStatus(req: Request, res: Response) {
+  res.json(await authService.mfaStatus(currentUser(req).id));
+}
+
+export async function startMfaSetup(req: Request, res: Response) {
+  res.json(await authService.startMfaSetup(currentUser(req).id));
+}
+
+export async function enableMfa(req: Request, res: Response) {
+  const { code } = parse(codeSchema, req.body, CODE_MESSAGE);
+  res.json(await authService.enableMfa(currentUser(req).id, code, contextOf(req)));
+}
+
+export async function regenerateRecoveryCodes(req: Request, res: Response) {
+  const { code } = parse(codeSchema, req.body, CODE_MESSAGE);
+  res.json(await authService.regenerateRecoveryCodes(currentUser(req).id, code, contextOf(req)));
+}
+
+export async function disableMfa(req: Request, res: Response) {
+  const { code } = parse(codeSchema, req.body, CODE_MESSAGE);
+  await authService.disableMfa(currentUser(req).id, code, contextOf(req));
+  res.status(204).end();
 }

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/api";
+import type { Permission } from "@/lib/permissions";
 
 export type Role = "admin" | "hr" | "it";
 
@@ -8,10 +9,25 @@ export interface CurrentUser {
   name: string;
   email: string;
   role: Role;
+  // Only hides what you can't do; the API is what checks
+  permissions: Permission[];
 }
 
-// After the IT password: enter the code, or scan the QR first
+export const can = (user: CurrentUser, permission: Permission) =>
+  user.permissions.includes(permission);
+
+// Where each role lands after signing in
+export const homeFor = (user: CurrentUser) => (user.role === "it" ? "/it" : "/");
+
+// After the password, when the account uses MFA: enter the code, or scan the QR first
 export type TwoFactorStep = { step: "verify" } | { step: "setup"; qr: string; secret: string };
+
+// The password step either signs in or asks for the MFA step
+export type SignInResult = CurrentUser | TwoFactorStep;
+export const needsMfa = (r: SignInResult): r is TwoFactorStep => "step" in r;
+
+// MFA step done. recoveryCodes only right after setup (shown once)
+export type VerifiedUser = CurrentUser & { recoveryCodes?: string[]; recoveryCodesLeft?: number };
 
 export const currentUserKey = ["auth", "me"] as const;
 
@@ -41,29 +57,28 @@ export function useSessionUser(): CurrentUser {
 
 export function useAuthActions() {
   const queryClient = useQueryClient();
+  function signedIn(user: CurrentUser) {
+    // Drop anything cached from the previous user
+    queryClient.clear();
+    queryClient.setQueryData(currentUserKey, user);
+  }
   return {
-    // Main app login (admin, hr)
+    // Password first. Signs in, or returns the MFA step
     async login(email: string, password: string) {
-      const user = await api<CurrentUser>("/auth/login", {
+      const result = await api<SignInResult>("/auth/login", {
         method: "POST",
         body: { email, password },
       });
-      // Drop anything cached from the previous user
-      queryClient.clear();
-      queryClient.setQueryData(currentUserKey, user);
+      if (!needsMfa(result)) signedIn(result);
+      return result;
     },
-    // IT login step 1. Step 2 is verifyItCode
-    itLogin(email: string, password: string) {
-      return api<TwoFactorStep>("/auth/it-login", { method: "POST", body: { email, password } });
-    },
-    async verifyItCode(code: string) {
-      const user = await api<CurrentUser>("/auth/it-login/verify", {
-        method: "POST",
-        body: { code },
-      });
-      queryClient.clear();
-      queryClient.setQueryData(currentUserKey, user);
-    },
+    // Then the authenticator code, or a recovery code. The caller calls finish()
+    // once any recovery codes have been shown
+    verifyCode: (code: string) =>
+      api<VerifiedUser>("/auth/mfa/verify", { method: "POST", body: { code } }),
+    recoverWithCode: (code: string) =>
+      api<VerifiedUser>("/auth/mfa/recover", { method: "POST", body: { code } }),
+    finish: (user: CurrentUser) => signedIn(user),
     async logout() {
       await api("/auth/logout", { method: "POST" });
       queryClient.clear();
@@ -71,3 +86,33 @@ export function useAuthActions() {
     },
   };
 }
+
+// Emailed links (no session needed)
+export const forgotPassword = (email: string) =>
+  api("/auth/password/forgot", { method: "POST", body: { email } });
+export const resetPassword = (token: string, password: string) =>
+  api("/auth/password/reset", { method: "POST", body: { token, password } });
+export const acceptInvite = (token: string, password: string) =>
+  api("/auth/invite/accept", { method: "POST", body: { token, password } });
+
+// Account security (signed in)
+export interface MfaStatus {
+  enabled: boolean;
+  required: boolean;
+  recoveryCodesLeft: number;
+}
+export const mfaStatusKey = ["auth", "mfa"] as const;
+export function useMfaStatus() {
+  return useQuery({ queryKey: mfaStatusKey, queryFn: () => api<MfaStatus>("/auth/mfa") });
+}
+export const startMfaSetup = () =>
+  api<{ qr: string; secret: string }>("/auth/mfa/setup", { method: "POST" });
+export const enableMfa = (code: string) =>
+  api<{ recoveryCodes: string[] }>("/auth/mfa/enable", { method: "POST", body: { code } });
+export const regenerateRecoveryCodes = (code: string) =>
+  api<{ recoveryCodes: string[] }>("/auth/mfa/recovery-codes", {
+    method: "POST",
+    body: { code },
+  });
+export const disableMfa = (code: string) =>
+  api("/auth/mfa/disable", { method: "POST", body: { code } });

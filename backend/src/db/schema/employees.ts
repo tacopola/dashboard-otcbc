@@ -1,4 +1,4 @@
-import { pgTable, serial, varchar, timestamp, date } from "drizzle-orm/pg-core";
+import { pgTable, serial, varchar, timestamp, date, text } from "drizzle-orm/pg-core";
 import { employeeTypeEnum, workPassTypeEnum } from "./enums";
 
 // People we track. They don't log in.
@@ -12,8 +12,12 @@ export const employees = pgTable("employees", {
   employeeType: employeeTypeEnum("employee_type").notNull().default("worker"),
   // "local" = citizen/PR, null = not recorded yet
   workPassType: workPassTypeEnum("work_pass_type"),
-  // NRIC for citizens/PRs, FIN for foreigners (FIN expires)
-  nricFin: varchar("nric_fin", { length: 20 }),
+  // NRIC for citizens/PRs, FIN for foreigners (FIN expires). Encrypted with
+  // PII_ENCRYPTION_KEY (lib/nric.ts); the API only ever shows it masked
+  nricFinEnc: text("nric_fin_enc"),
+  // The old plaintext column. The migration encrypts it and leaves it NULL;
+  // it's dropped in a later release
+  nricFinPlaintext: varchar("nric_fin", { length: 20 }),
   finExpiry: date("fin_expiry"),
   // Work permit / pass number and expiry
   workPassNumber: varchar("work_pass_number", { length: 50 }),

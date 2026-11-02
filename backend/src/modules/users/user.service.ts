@@ -1,15 +1,10 @@
-import bcrypt from "bcryptjs";
 import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors";
 import type { Actor } from "../../lib/session";
 import * as auditService from "../audit/audit.service";
+import * as authRepository from "../auth/auth.repository";
+import * as authService from "../auth/auth.service";
 import * as userRepository from "./user.repository";
 import type { CreateUserInput, UpdateUserInput } from "./user.schema";
-
-const BCRYPT_ROUNDS = 12;
-
-export function hashPassword(password: string): Promise<string> {
-  return bcrypt.hash(password, BCRYPT_ROUNDS);
-}
 
 export function list() {
   return userRepository.list();
@@ -23,7 +18,11 @@ async function getOrThrow(id: number) {
 
 // Block changes that would leave no active IT account
 async function assertNotLastActiveIt(user: userRepository.PublicUser, change: string) {
-  if (user.role === "it" && user.active && (await userRepository.countActiveWithRole("it")) <= 1) {
+  if (
+    user.role === "it" &&
+    user.status === "active" &&
+    (await userRepository.countActiveWithRole("it")) <= 1
+  ) {
     throw new ConflictError(`Can't ${change} the last active IT account`);
   }
 }
@@ -32,24 +31,40 @@ function label(user: { name: string; email: string }) {
   return `${user.name} <${user.email}>`;
 }
 
+// Creates the account as "invited" and emails the link to set a password.
+// inviteSent: false means the email failed; "Resend invite" tries again
 export async function create(actor: Actor, input: CreateUserInput) {
-  const { password, ...rest } = input;
-  if (await userRepository.emailTaken(rest.email)) {
+  if (await userRepository.emailTaken(input.email)) {
     throw new ConflictError("A user with this email already exists");
   }
-  const user = await userRepository.create({ ...rest, passwordHash: await hashPassword(password) });
+  const user = await userRepository.create({ ...input, status: "invited", passwordHash: null });
+  const inviteSent = await authService.sendInvite(user);
   await auditService.record(actor, {
     action: "user.create",
     entityType: "user",
     entityId: user.id,
-    summary: `Created ${user.role} account ${label(user)}`,
+    summary: `Invited ${label(user)} as ${user.role}`,
   });
-  return user;
+  return { ...user, inviteSent };
+}
+
+export async function resendInvite(actor: Actor, id: number) {
+  const user = await getOrThrow(id);
+  if (user.status !== "invited") throw new BadRequestError("This account has already been set up");
+  const inviteSent = await authService.sendInvite(user);
+  await auditService.record(actor, {
+    action: "user.invite_resent",
+    entityType: "user",
+    entityId: id,
+    summary: `Re-sent the invite to ${label(user)}`,
+  });
+  return { inviteSent };
 }
 
 export async function update(actor: Actor, id: number, input: UpdateUserInput) {
   const existing = await getOrThrow(id);
-  if (input.role && input.role !== existing.role) {
+  const roleChanged = input.role !== undefined && input.role !== existing.role;
+  if (roleChanged) {
     if (id === actor.id) throw new BadRequestError("You can't change your own role");
     await assertNotLastActiveIt(existing, "change the role of");
   }
@@ -57,6 +72,8 @@ export async function update(actor: Actor, id: number, input: UpdateUserInput) {
     throw new ConflictError("A user with this email already exists");
   }
   const user = (await userRepository.update(id, input))!;
+  // A new role means new permissions: sign them in again
+  if (roleChanged) await authRepository.deleteUserSessions(id);
 
   const changes = (["name", "email", "role"] as const)
     .filter((k) => input[k] !== undefined && input[k] !== existing[k])
@@ -72,14 +89,19 @@ export async function update(actor: Actor, id: number, input: UpdateUserInput) {
   return user;
 }
 
+// Deactivate (suspend) or reactivate. Deactivating signs them out everywhere
 export async function setActive(actor: Actor, id: number, active: boolean) {
   const existing = await getOrThrow(id);
   if (!active) {
     if (id === actor.id) throw new BadRequestError("You can't deactivate your own account");
     await assertNotLastActiveIt(existing, "deactivate");
   }
-  const user = (await userRepository.update(id, { active }))!;
-  if (existing.active !== active) {
+  // An invited account stays invited when reactivated: it still needs a password
+  const hasPassword = Boolean((await userRepository.findByIdWithSecret(id))?.passwordHash);
+  const status = active ? (hasPassword ? "active" : "invited") : "suspended";
+  const user = (await userRepository.update(id, { status }))!;
+  if (!active) await authRepository.deleteUserSessions(id);
+  if (existing.status !== status) {
     await auditService.record(actor, {
       action: active ? "user.activate" : "user.deactivate",
       entityType: "user",
@@ -90,15 +112,20 @@ export async function setActive(actor: Actor, id: number, active: boolean) {
   return user;
 }
 
-export async function resetPassword(actor: Actor, id: number, password: string) {
-  const existing = await getOrThrow(id);
-  await userRepository.update(id, { passwordHash: await hashPassword(password) });
+// Emails the user a reset link; IT never sees or chooses passwords
+export async function sendPasswordReset(actor: Actor, id: number) {
+  const user = await getOrThrow(id);
+  if (user.status !== "active") {
+    throw new BadRequestError("Only active accounts can reset their password");
+  }
+  const sent = await authService.sendPasswordReset(user);
   await auditService.record(actor, {
     action: "user.reset_password",
     entityType: "user",
     entityId: id,
-    summary: `Reset password for ${label(existing)}`,
+    summary: `Sent a password reset link to ${label(user)}`,
   });
+  return { sent };
 }
 
 export async function remove(actor: Actor, id: number) {
@@ -114,14 +141,16 @@ export async function remove(actor: Actor, id: number) {
   });
 }
 
-// Lost phone: they set up 2FA again at their next login
+// Lost phone: they set up 2FA again at their next sign-in. Ends their sessions
 export async function resetTwoFactor(actor: Actor, id: number) {
   const existing = await getOrThrow(id);
-  await userRepository.update(id, { totpSecret: null, totpEnabled: false });
+  await userRepository.update(id, { totpSecret: null, totpEnabled: false, mfaLastStep: null });
+  await authRepository.replaceRecoveryCodes(id, []);
+  await authRepository.deleteUserSessions(id);
   await auditService.record(actor, {
     action: "user.reset_2fa",
     entityType: "user",
     entityId: id,
-    summary: `Reset two-factor sign-in for ${label(existing)}`,
+    summary: `Reset two-factor sign-in for ${label(existing)}; their sessions ended`,
   });
 }

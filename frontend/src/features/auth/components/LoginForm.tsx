@@ -1,20 +1,20 @@
 import { useState } from "react";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Eye, EyeOff, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/api";
-import { useAuthActions, type TwoFactorStep } from "../api";
+import { homeFor, needsMfa, useAuthActions, type TwoFactorStep } from "../api";
 import { TwoFactorForm } from "./TwoFactorForm";
 
-export function LoginForm({ portal }: { portal: "staff" | "it" }) {
+export function LoginForm() {
   const navigate = useNavigate();
-  const { login, itLogin } = useAuthActions();
+  const { login } = useAuthActions();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showPassword, setShowPassword] = useState(false);
-  // IT only: the 2FA step after the password
+  // The MFA step after the password, when the account uses it
   const [twoFactor, setTwoFactor] = useState<TwoFactorStep | null>(null);
 
   async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -23,15 +23,13 @@ export function LoginForm({ portal }: { portal: "staff" | "it" }) {
     setPending(true);
     setError(null);
     try {
-      const email = String(form.get("email"));
-      const password = String(form.get("password"));
-      if (portal === "it") {
-        setTwoFactor(await itLogin(email, password));
+      const result = await login(String(form.get("email")), String(form.get("password")));
+      if (needsMfa(result)) {
+        setTwoFactor(result);
         setPending(false);
         return;
       }
-      await login(email, password);
-      navigate("/", { replace: true });
+      navigate(homeFor(result), { replace: true });
     } catch (err) {
       setError(errorMessage(err));
       setPending(false);
@@ -43,14 +41,8 @@ export function LoginForm({ portal }: { portal: "staff" | "it" }) {
   return (
     <form onSubmit={handleSubmit} className="w-full max-w-sm space-y-6">
       <div className="flex flex-col gap-1.5">
-        <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">
-          {portal === "it" ? "IT sign-in" : "Sign in"}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {portal === "it"
-            ? "For IT administrators managing user accounts."
-            : "Use your company email and password."}
-        </p>
+        <h1 className="font-display text-2xl font-bold tracking-tight text-foreground">Sign in</h1>
+        <p className="text-sm text-muted-foreground">Use your company email and password.</p>
       </div>
 
       <div className="space-y-4">
@@ -67,7 +59,15 @@ export function LoginForm({ portal }: { portal: "staff" | "it" }) {
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
+          <div className="flex items-baseline justify-between">
+            <Label htmlFor="password">Password</Label>
+            <Link
+              to="/forgot-password"
+              className="text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              Forgot password?
+            </Link>
+          </div>
           <div className="relative">
             <Input
               id="password"

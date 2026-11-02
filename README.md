@@ -15,12 +15,12 @@ The repo holds two independent projects, each with its own `package.json`, lockf
 ```bash
 # Backend (terminal 1)
 cd backend
-cp .env.example .env               # set JWT_SECRET; DATABASE_URL points at local Postgres
+cp .env.example .env               # set MFA_ENCRYPTION_KEY + PII_ENCRYPTION_KEY (openssl rand -base64 32)
 docker compose up -d postgres      # (from the repo root) or use any Postgres
 npm install
 npm run db:migrate
 npm run db:seed                    # optional sample certification types
-npm run create-it -- "Full Name" it@company.com 'StrongPassword123!'   # first IT account
+npm run create-it -- "Full Name" it@company.com 'a-long-passphrase'   # first IT account (12+ chars)
 npm run dev                        # API on http://localhost:3000
 
 # Frontend (terminal 2)
@@ -36,9 +36,9 @@ npm run dev                        # app on http://localhost:5173 (proxies /api 
 | `npm run dev` / `npm start` | API in watch mode / production |
 | `npm run typecheck` / `lint` / `test` | Checks. API tests need `TEST_DATABASE_URL` (see below) |
 | `npm run db:generate` | Generate a migration after editing `src/db/schema/*` |
-| `npm run db:migrate` | Apply pending migrations (also runs on container start) |
-| `npm run create-it` / `create-admin` | Bootstrap an IT (or admin) account from the CLI; IT provisions everyone else |
-| `npm run reset-2fa -- email` | Lock-out recovery: clear an IT account's 2FA so it re-enrols at next sign-in |
+| `npm run db:migrate` | Apply pending migrations, then the data steps that need keys (encrypt NRIC/FIN, re-encrypt 2FA secrets, the app's DB role). In Docker the `migrate` service runs it before the backend starts |
+| `npm run create-it` / `create-admin` | Bootstrap an IT (or admin) account from the CLI; IT invites everyone else |
+| `npm run reset-2fa -- email` | Lock-out recovery: clear an account's 2FA (and sign it out) so it re-enrols at next sign-in |
 | `npm run db:seed` | Sample certification types |
 | `npm run check-expiry` | Run the daily status refresh + reminder scan once, now |
 
@@ -56,6 +56,13 @@ npm run dev                        # app on http://localhost:5173 (proxies /api 
   `backups/<label>/` (or `BACKUP_DIR/<label>/`): `manual` by default, `daily` from cron,
   `pre-deploy` from `deploy.sh`. The newest 30 in each folder are kept. Restore steps are in the script's header.
   Schedule it daily with cron and copy `backups/` off the server.
+- **Migrations:** the `migrate` service runs them as the table owner, then exits; the
+  backend connects as `dashboard_app` (`APP_DB_PASSWORD` in the root `.env`), which can't
+  change the schema or edit the audit log. Before deploying a release with a migration,
+  rehearse it on a copy of production: `./backup.sh`, then
+  `./rehearse-migration.sh backups/manual/<file>.sql.gz <sha>` (on the server; it uses a
+  throwaway container). Each migration with data steps has a rollback script in
+  `backend/scripts/rollback/`.
 - **Local build:** `docker compose up -d --build` still builds everything from source.
 - **HTTPS:** point the domain's DNS at the server, get a Let's Encrypt certificate with
   certbot (standalone, with hooks that stop/start the `frontend` container so renewals work),
@@ -70,7 +77,10 @@ npm run dev                        # app on http://localhost:5173 (proxies /api 
 **Tests:** unit tests always run. The API integration tests in `backend/tests/` run only
 when `TEST_DATABASE_URL` points at a **disposable, migrated** database. They create and
 remove their own rows, and the reminder test marks due reminders as sent for every
-record in that database. Never point it at production.
+record in that database. Never point it at production. `TEST_OWNER_DATABASE_URL` (a role
+that can create databases and roles) also runs the upgrade test, which builds a database
+at the production schema, migrates it, checks the data steps, and rolls it back. Emails in
+tests go to an outbox; any other network call fails the test.
 
 ## Architecture
 
@@ -97,10 +107,10 @@ backend/
 │   │   ├── procurement/             purchases by trade: architectural/structural/mechanical/electrical
 │   │   ├── compliance/              read-only Overview / Renewals / All certificates
 │   │   └── notifications/           daily cron, reminder emails, reminder log
-│   ├── middleware/   auth (authenticate, requireRole), upload, error
+│   ├── middleware/   auth (authenticate, requirePermission, requireRole), origin (CSRF), transaction, upload, error
 │   ├── config/env.ts all environment variables, validated at startup
 │   ├── db/           Drizzle client, schema/ (one file per table), migrations/
-│   ├── lib/          errors, session (JWT), uploads, cert-expiry rules, validation helpers
+│   ├── lib/          errors, session, passwords (Argon2id), totp, lockout, crypto + nric (field encryption), permissions, uploads, cert-expiry, validation
 │   ├── app.ts        Express app: middleware + route registration (API only)
 │   └── server.ts     listen + start the cron
 ├── scripts/          migrate, seed, create-user (create-it / create-admin), check-expiry
@@ -128,12 +138,15 @@ Each module has `*.routes.ts`, `*.controller.ts`, `*.service.ts`, `*.repository.
 
 ### Auth, roles and departments
 
-The session is a JWT in an httpOnly `token` cookie (SameSite=Lax, 7 days). `authenticate`
-guards every route except `/api/auth/*`, and on each request it loads the account from the
-database. Deactivating an account or changing its role therefore takes effect immediately.
-Each module declares its role rules in its routes file with `requireRole(...)`.
+Sessions are rows in `sessions`. The cookie (`__Host-dashboard_session`, httpOnly,
+SameSite=Lax; `dashboard_session` on local http) holds a random token and the table stores
+only its SHA-256. A session ends after 12 hours without a request or 7 days regardless, on
+sign-out, and for all of a user's devices on a password reset, role change, deactivation
+or 2FA reset. `authenticate` guards every route except `/api/auth/*` and loads the account
+on each request. Each module declares its role rules in its routes file with
+`requireRole(...)`; the NRIC/FIN reveal and settings use `requirePermission(...)`.
 
-There are three roles and two sign-in pages:
+There are three roles and one sign-in page (`/login`; `/it/login` redirects there):
 
 - **`/login`, the main app:** for `admin` and `hr`. The sidebar has Overview, Calendar,
   the department tabs, and the Reminder log.
@@ -146,9 +159,10 @@ There are three roles and two sign-in pages:
   - **Procurement** contains Architectural, Structural, Mechanical, and Electrical. Each is a
     purchase register (request → approved → ordered → delivered). Totals are in S$; an item
     is flagged late when it's still open after its required-by date.
-- **`/it/login`, the IT portal:** for `it` only. It has an IT overview, User accounts
-  (create, edit, deactivate/reactivate, reset password, delete), and the Audit log. IT
-  accounts can't use the main app, and admin/HR accounts can't use the IT portal.
+- **`/it`, the IT portal:** for `it` only. It has an IT overview (with the two-factor
+  setting for staff), User accounts (invite, edit, deactivate/reactivate, send a reset
+  link, reset 2FA, delete), and the Audit log. IT accounts can't use the main app, and
+  admin/HR accounts can't use the IT portal.
 
 **Department access** is defined in one map, `DEPARTMENT_ROLES`, in
 `backend/src/lib/departments.ts` (which enforces it) and `frontend/src/lib/departments.ts`
@@ -176,13 +190,28 @@ the reminder log is keyed by expiry date, so a renewal starts a fresh round of r
 
 ### Security
 
-- **IT two-factor sign-in.** `/it/login` asks for the password, then a 6-digit code from
-  an authenticator app (Google or Microsoft Authenticator). The first sign-in shows a QR
-  code to scan. Secrets are stored encrypted with a key derived from `JWT_SECRET`;
-  rotating `JWT_SECRET` means IT re-enrols. Another IT account can **Reset 2FA** from User
-  accounts. If every IT account is locked out, run `npm run reset-2fa -- email`.
+- **Passwords:** Argon2id. Older bcrypt hashes still work and are replaced at the next
+  sign-in. New passwords need 12+ characters. IT never sets passwords: new accounts get an
+  emailed invite (72 hours, single use) and anyone can use **Forgot password** (a 30-minute,
+  single-use link; the answer is the same whether or not the account exists). Links are
+  stored only as hashes.
+- **Two-factor sign-in (TOTP):** always on for IT; for admin and HR it's optional unless IT
+  sets it to required (IT overview). Anyone can turn it on under Account security (the
+  shield icon by the sign-out button). Each code works once, and setup gives 10 single-use
+  recovery codes. Secrets are encrypted with `MFA_ENCRYPTION_KEY`. A half-finished sign-in
+  lasts 5 minutes and allows 5 wrong codes. IT can **Reset 2FA**; if every IT account is
+  locked out, run `npm run reset-2fa -- email`.
+- **Lockout:** 5 wrong passwords or codes in a row lock that account for 15 minutes,
+  doubling each time up to 24 hours. A locked account gets the same answer as a wrong
+  password; the owner gets an email, and a password reset clears the lock.
+- **CSRF:** requests that change data must come from the app's own origin.
+- **NRIC/FIN:** encrypted with `PII_ENCRYPTION_KEY` (AES-GCM) and validated (format, plus
+  the checksum for S/T/F/G). Every response and Excel export shows it masked
+  (`*****567D`); the eye icon shows the full value, and each reveal is in the audit log.
+- **Audit log:** every change and sign-in event is written in the same transaction as the
+  change. The app's database role can't update or delete it.
 - **Sign-in rate limit** (nginx): 10 attempts a minute per IP, with bursts of 5 allowed,
-  on the password and 2FA-code endpoints. Past that, the endpoints return 429.
+  on the sign-in, 2FA and emailed-link endpoints. Past that, the endpoints return 429.
 - **Security headers** (nginx, `frontend/nginx-security-headers.conf`): `nosniff`,
   `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, plus a
   Content-Security-Policy on the app's pages. The CSP is left off `/api` file downloads
@@ -230,19 +259,23 @@ All responses are JSON. Errors are always `{ "error": string, "details"?: [...] 
 
 | Method | Path | Who | Notes |
 |---|---|---|---|
-| POST | `/api/auth/login` | admin, hr | `{ email, password }` → user, sets cookie |
-| POST | `/api/auth/it-login` | it | password → `{ step: "verify" }` or `{ step: "setup", qr, secret }` |
-| POST | `/api/auth/it-login/verify` | it | `{ code }` (6 digits) → user, sets cookie |
+| POST | `/api/auth/login` | anyone | `{ email, password }` → user, or `{ step: "verify" }` / `{ step: "setup", qr, secret }` when 2FA applies |
+| POST | `/api/auth/mfa/verify`, `/api/auth/mfa/recover` | mid sign-in | `{ code }` (6 digits, or a recovery code) → user, sets cookie |
+| POST | `/api/auth/password/forgot`, `/password/reset`, `/invite/accept` | anyone | forgot: `{ email }` → 204 always; reset/accept: `{ token, password }` |
+| GET/POST | `/api/auth/mfa`, `/mfa/setup`, `/mfa/enable`, `/mfa/recovery-codes`, `/mfa/disable` | signed in | your own 2FA |
+| GET/PATCH | `/api/settings` | it | `{ mfaPolicy: "optional" \| "required" }` |
 | POST | `/api/auth/logout` | anyone | 204 |
 | GET | `/api/auth/me` | signed in | current user, 401 if signed out/deactivated |
-| GET/POST | `/api/users` | it | |
+| GET | `/api/users` | it | includes `status`: invited, active or suspended |
 | PATCH/DELETE | `/api/users/:id` | it | PATCH: name, email, role |
-| POST | `/api/users/:id/activate`, `/deactivate`, `/reset-password`, `/reset-2fa` | it | reset-password: `{ password }` |
+| POST | `/api/users` | it | `{ name, email, role }` → invited account, emails the invite |
+| POST | `/api/users/:id/activate`, `/deactivate`, `/send-password-reset`, `/resend-invite`, `/reset-2fa` | it | deactivate and reset-2fa end the user's sessions |
 | GET | `/api/audit-logs` | it | `?q=&action=<prefix>&limit=&offset=` → `{ entries, total }` |
 | GET/POST | `/api/procurement` | procurement dept | `?category=architectural\|structural\|mechanical\|electrical`; items include `total`, `late` |
 | PATCH/DELETE | `/api/procurement/:id` | procurement dept | status → `delivered` records today's date if none given |
 | GET | `/api/procurement/summary` | procurement dept | `{ open, late, openValue }` for the Overview |
 | GET | `/api/employees/:id` | HR dept | one employee (profile page) |
+| GET | `/api/employees/:id/nric` | `employees.read_sensitive` | the full NRIC/FIN; audited |
 | POST | `/api/employees/import`, `/api/employee-certificates/import`, `/api/equipment/import` | as the module | `{ rows: [...] }`, max 2000; all-or-nothing |
 | GET/POST | `/api/employees` | HR dept | `?type=office_staff\|worker`; includes `projects`, work pass, passport |
 | PATCH/DELETE | `/api/employees/:id` | HR dept | delete cascades to certificate records |

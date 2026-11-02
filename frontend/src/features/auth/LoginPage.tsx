@@ -1,41 +1,12 @@
-import { Link, Navigate } from "react-router";
-import { useCurrentUser } from "./api";
+import { Navigate } from "react-router";
+import { homeFor, useCurrentUser } from "./api";
 import { LoginForm } from "./components/LoginForm";
 
-const COPY = {
-  staff: {
-    panelClass: "bg-primary text-primary-foreground",
-    mutedClass: "text-primary-foreground/75",
-    footClass: "text-primary-foreground/60",
-    heading: "OTCBC transforms the Ordinary to Extra-Ordinary",
-    body: "OTCBC is a recognized and respected engineering and construction company within the building community and our clients. We are committed to safety, quality and excellence. We combine the strengths of our resources, capabilities, experiences and know-how to build all sizes and project complexities.",
-    footer: "Internal use only · Contact IT for access issues",
-    switchLink: { to: "/it/login", label: "IT administration sign-in →" },
-  },
-  it: {
-    panelClass: "bg-foreground text-background",
-    mutedClass: "text-background/70",
-    footClass: "text-background/50",
-    heading: "IT Administration",
-    body: "Provision staff accounts, manage access, and review sign-in and change activity for the OTCBC Certification Tracker.",
-    footer: "Authorised IT personnel only · All activity is logged",
-    switchLink: { to: "/login", label: "← Staff sign-in" },
-  },
-} as const;
-
-// Login page for the main app or the IT portal
-export function LoginPage({ portal = "staff" }: { portal?: "staff" | "it" }) {
-  const { data: user, isPending } = useCurrentUser();
-  if (isPending) return null;
-  if (user) return <Navigate to={user.role === "it" ? "/it" : "/"} replace />;
-  const copy = COPY[portal];
-
+// Brand panel + form panel, shared by sign-in and the emailed-link pages
+export function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-screen grid-cols-1 lg:grid-cols-5">
-      {/* Brand panel */}
-      <div
-        className={`relative hidden flex-col justify-between overflow-hidden px-12 py-12 lg:col-span-2 lg:flex ${copy.panelClass}`}
-      >
+      <div className="relative hidden flex-col justify-between overflow-hidden bg-primary px-12 py-12 text-primary-foreground lg:col-span-2 lg:flex">
         <div
           className="pointer-events-none absolute inset-0 opacity-[0.08]"
           style={{
@@ -54,19 +25,22 @@ export function LoginPage({ portal = "staff" }: { portal?: "staff" | "it" }) {
         </div>
 
         <div className="relative max-w-sm">
-          {portal === "it" && (
-            <p className="mb-3 text-xs font-bold uppercase tracking-widest text-primary">
-              IT portal
-            </p>
-          )}
-          <p className="font-display text-3xl font-bold leading-tight">{copy.heading}</p>
-          <p className={`mt-4 text-sm leading-relaxed ${copy.mutedClass}`}>{copy.body}</p>
+          <p className="font-display text-3xl font-bold leading-tight">
+            OTCBC transforms the Ordinary to Extra-Ordinary
+          </p>
+          <p className="mt-4 text-sm leading-relaxed text-primary-foreground/75">
+            OTCBC is a recognized and respected engineering and construction company within the
+            building community and our clients. We are committed to safety, quality and excellence.
+            We combine the strengths of our resources, capabilities, experiences and know-how to
+            build all sizes and project complexities.
+          </p>
         </div>
 
-        <p className={`relative text-xs ${copy.footClass}`}>{copy.footer}</p>
+        <p className="relative text-xs text-primary-foreground/60">
+          Internal use only · Contact IT for access issues
+        </p>
       </div>
 
-      {/* Form panel */}
       <div className="flex items-center justify-center px-6 py-12 lg:col-span-3">
         <div className="w-full max-w-sm space-y-6">
           <div className="lg:hidden">
@@ -78,15 +52,21 @@ export function LoginPage({ portal = "staff" }: { portal?: "staff" | "it" }) {
               className="h-9 w-auto"
             />
           </div>
-          <LoginForm portal={portal} />
-          <Link
-            to={copy.switchLink.to}
-            className="block text-xs font-medium text-muted-foreground hover:text-foreground"
-          >
-            {copy.switchLink.label}
-          </Link>
+          {children}
         </div>
       </div>
     </div>
+  );
+}
+
+// One sign-in page for every role
+export function LoginPage() {
+  const { data: user, isPending } = useCurrentUser();
+  if (isPending) return null;
+  if (user) return <Navigate to={homeFor(user)} replace />;
+  return (
+    <AuthLayout>
+      <LoginForm />
+    </AuthLayout>
   );
 }

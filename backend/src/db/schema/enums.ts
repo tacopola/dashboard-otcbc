@@ -3,6 +3,14 @@ import { pgEnum } from "drizzle-orm/pg-core";
 // admin and hr use the main app, it uses the IT portal
 export const roleEnum = pgEnum("role", ["admin", "hr", "it"]);
 
+// invited = no password yet (set through the invite link)
+export const userStatusEnum = pgEnum("user_status", ["invited", "active", "suspended"]);
+
+// MFA for users and viewers. Tenant admins (IT) always need it
+export const mfaPolicyEnum = pgEnum("mfa_policy", ["optional", "required"]);
+
+export const authTokenPurposeEnum = pgEnum("auth_token_purpose", ["password_reset", "invite"]);
+
 export const employeeTypeEnum = pgEnum("employee_type", ["office_staff", "worker"]);
 
 export const certStatusEnum = pgEnum("cert_status", ["valid", "expiring_soon", "expired"]);

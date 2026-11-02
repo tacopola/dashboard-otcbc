@@ -35,6 +35,11 @@ export async function update(req: Request, res: Response) {
   res.json(await employeeService.update(actorFrom(req), id, input));
 }
 
+export async function revealNric(req: Request, res: Response) {
+  const { id } = idParamsSchema.parse(req.params);
+  res.json(await employeeService.revealNric(actorFrom(req), id));
+}
+
 export async function remove(req: Request, res: Response) {
   const { id } = idParamsSchema.parse(req.params);
   await employeeService.remove(actorFrom(req), id);

@@ -11,7 +11,7 @@ const publicColumns = {
   name: users.name,
   email: users.email,
   role: users.role,
-  active: users.active,
+  status: users.status,
   lastLoginAt: users.lastLoginAt,
   totpEnabled: users.totpEnabled,
   createdAt: users.createdAt,
@@ -22,7 +22,7 @@ export type PublicUser = {
   name: string;
   email: string;
   role: Role;
-  active: boolean;
+  status: "invited" | "active" | "suspended";
   lastLoginAt: Date | null;
   totpEnabled: boolean;
   createdAt: Date;
@@ -37,7 +37,7 @@ export async function findById(id: number): Promise<PublicUser | undefined> {
   return row;
 }
 
-// Includes the encrypted 2FA secret (2FA step only)
+// Includes the password hash and encrypted 2FA secret (sign-in and account security only)
 export async function findByIdWithSecret(id: number) {
   const [row] = await db.select().from(users).where(eq(users.id, id));
   return row;
@@ -66,7 +66,7 @@ export async function countActiveWithRole(role: Role): Promise<number> {
   const [{ n }] = await db
     .select({ n: count() })
     .from(users)
-    .where(and(eq(users.role, role), eq(users.active, true)));
+    .where(and(eq(users.role, role), eq(users.status, "active")));
   return n;
 }
 
@@ -75,7 +75,7 @@ export function listReminderRecipients(): Promise<{ email: string }[]> {
   return db
     .select({ email: users.email })
     .from(users)
-    .where(and(eq(users.active, true), inArray(users.role, ["admin", "hr"])));
+    .where(and(eq(users.status, "active"), inArray(users.role, ["admin", "hr"])));
 }
 
 export async function create(values: NewUser): Promise<PublicUser> {

@@ -6,6 +6,7 @@ import { StatCard } from "@/components/shared/StatCard";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { useAuditLog } from "@/features/audit/api";
 import { AuditTable } from "@/features/audit/components/AuditTable";
+import { MfaPolicyCard } from "@/features/settings/MfaPolicyCard";
 import { ROLE_LABELS, useUsers } from "@/features/users/api";
 import { formatDateTime } from "@/lib/format";
 
@@ -15,7 +16,7 @@ export function ItOverviewPage() {
   const failed = useAuditLog({ action: "auth.login_failed", limit: 1, offset: 0 });
 
   const list = users.data ?? [];
-  const active = list.filter((u) => u.active);
+  const active = list.filter((u) => u.status === "active");
   const recentSignIns = [...list]
     .filter((u) => u.lastLoginAt)
     .sort((a, b) => b.lastLoginAt!.localeCompare(a.lastLoginAt!))
@@ -28,6 +29,7 @@ export function ItOverviewPage() {
         description="Accounts and access for the OTCBC Certification Tracker."
       />
       <main className="flex-1 space-y-6 px-8 py-6">
+        <MfaPolicyCard />
         {users.isError && <LoadError error={users.error} />}
         {!users.data && !users.isError && <TableSkeleton rows={6} cols={4} />}
         {users.data && (
@@ -43,10 +45,11 @@ export function ItOverviewPage() {
               />
               <StatCard label="Active" value={active.length} icon={UserCheck} tone="success" />
               <StatCard
-                label="Deactivated"
+                label="Not active"
                 value={list.length - active.length}
                 icon={UserX}
                 tone={list.length - active.length > 0 ? "warning" : "default"}
+                hint="Deactivated or invite not accepted"
               />
               <StatCard
                 label="Failed sign-ins"

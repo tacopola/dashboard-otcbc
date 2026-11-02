@@ -16,7 +16,8 @@ describe.skipIf(!enabled)("API", async () => {
   const schema = await import("../src/db/schema");
   const { inArray } = await import("drizzle-orm");
   const userRepository = await import("../src/modules/users/user.repository");
-  const { hashPassword } = await import("../src/modules/users/user.service");
+  const { hashPassword } = await import("../src/lib/passwords");
+  const { lastEmailTo, tokenIn } = await import("./outbox");
   // Department access comes from lib/departments.ts
   const { canAccess } = await import("../src/lib/departments");
   const hrHasAdministrative = canAccess("hr", "administrative");
@@ -52,10 +53,10 @@ describe.skipIf(!enabled)("API", async () => {
 
   async function signInIt(email: string) {
     const agent = request.agent(app);
-    const res = await agent.post("/api/auth/it-login").send({ email, password }).expect(200);
+    const res = await agent.post("/api/auth/login").send({ email, password }).expect(200);
     if (res.body.step === "setup") totpSecrets.set(email, res.body.secret);
     await agent
-      .post("/api/auth/it-login/verify")
+      .post("/api/auth/mfa/verify")
       .send({ code: codeFor(email) })
       .expect(200);
     return agent;
@@ -114,16 +115,18 @@ describe.skipIf(!enabled)("API", async () => {
       expect(res.body.error).toBe("Invalid email or password");
     });
 
-    it("keeps IT and staff on their own sign-in pages", async () => {
-      const staffAsIt = await request(app)
-        .post("/api/auth/it-login")
-        .send({ email: emailFor("admin"), password });
-      expect(staffAsIt.status).toBe(403);
-      const itAsStaff = await request(app)
+    it("one sign-in page: IT is asked for a 2FA code, staff aren't by default", async () => {
+      const it_ = await request(app)
         .post("/api/auth/login")
-        .send({ email: emailFor("it"), password });
-      expect(itAsStaff.status).toBe(403);
-      expect(itAsStaff.body.error).toMatch(/\/it\/login/);
+        .send({ email: emailFor("it"), password })
+        .expect(200);
+      expect(it_.body).toEqual({ step: "verify" });
+      const staff = await request(app)
+        .post("/api/auth/login")
+        .send({ email: emailFor("admin"), password })
+        .expect(200);
+      expect(staff.body).toMatchObject({ email: emailFor("admin"), role: "admin" });
+      expect(staff.body.permissions).toContain("employees.read");
     });
 
     it("/me returns the current user; logout clears the cookie", async () => {
@@ -195,32 +198,35 @@ describe.skipIf(!enabled)("API", async () => {
     let userId: number;
     const email = `new-${tag}@test.local`;
 
-    it("creates accounts and rejects duplicate emails", async () => {
+    it("invites accounts and rejects duplicate emails", async () => {
       const res = await itAgent
         .post("/api/users")
-        .send({ name: "New User", email, role: "hr", password })
+        .send({ name: "New User", email, role: "hr" })
         .expect(201);
       userId = res.body.id;
       created.users.push(userId);
-      expect(res.body).toMatchObject({ active: true, role: "hr" });
+      expect(res.body).toMatchObject({ status: "invited", role: "hr", inviteSent: true });
       expect(res.body.passwordHash).toBeUndefined();
       expect(
-        (await itAgent.post("/api/users").send({ name: "Dup", email, role: "hr", password })).status
+        (await itAgent.post("/api/users").send({ name: "Dup", email, role: "hr" })).status
       ).toBe(409);
-      await itAgent
-        .post("/api/users")
-        .send({ name: "x", email: "bad", role: "hr", password: "short" })
-        .expect(400);
-    });
-
-    it("resets passwords", async () => {
-      await itAgent
-        .post(`/api/users/${userId}/reset-password`)
-        .send({ password: "short" })
-        .expect(400);
+      await itAgent.post("/api/users").send({ name: "x", email: "bad", role: "hr" }).expect(400);
+      // IT never sets passwords
       await itAgent
         .post(`/api/users/${userId}/reset-password`)
         .send({ password: "newpassword456" })
+        .expect(404);
+      await request(app)
+        .post("/api/auth/invite/accept")
+        .send({ token: tokenIn(lastEmailTo(email)), password: "newpassword456" })
+        .expect(204);
+    });
+
+    it("sends reset links instead of setting passwords", async () => {
+      await itAgent.post(`/api/users/${userId}/send-password-reset`).expect(200);
+      await request(app)
+        .post("/api/auth/password/reset")
+        .send({ token: tokenIn(lastEmailTo(email)), password: "newpassword456" })
         .expect(204);
       await request(app)
         .post("/api/auth/login")
@@ -248,12 +254,12 @@ describe.skipIf(!enabled)("API", async () => {
         .expect(200);
     });
 
-    it("role changes apply to existing sessions", async () => {
+    it("role changes sign the user out", async () => {
       const session = request.agent(app);
       await session.post("/api/auth/login").send({ email, password: "newpassword456" }).expect(200);
       await session.get("/api/users").expect(403);
       await itAgent.patch(`/api/users/${userId}`).send({ role: "it" }).expect(200);
-      await session.get("/api/users").expect(200);
+      await session.get("/api/users").expect(401);
     });
 
     it("protects IT from locking itself out", async () => {
@@ -332,14 +338,15 @@ describe.skipIf(!enabled)("API", async () => {
           email: "",
           employeeType: "worker",
           workPassType: "work_permit",
-          nricFin: "G1234567N",
+          nricFin: "G1234567X",
           finExpiry: "2027-01-01",
           workPassNumber: "WP123",
           workPassExpiry: "2020-01-01",
         })
         .expect(201);
       workerId = worker.body.id;
-      expect(worker.body).toMatchObject({ nricFin: "G1234567N", finExpiry: "2027-01-01" });
+      // NRIC/FIN only ever comes back masked
+      expect(worker.body).toMatchObject({ nricFin: "*****567X", finExpiry: "2027-01-01" });
       const office = await hr
         .post("/api/employees")
         .send({ name: `Office ${tag}`, employeeType: "office_staff", workPassType: "" })
@@ -397,7 +404,7 @@ describe.skipIf(!enabled)("API", async () => {
           name: `Local ${tag}`,
           employeeType: "worker",
           workPassType: "local",
-          nricFin: "S1234567A",
+          nricFin: "S1234567D",
           finExpiry: "2030-01-01",
           workPassNumber: "WP1",
           workPassExpiry: "2030-01-01",
@@ -407,7 +414,7 @@ describe.skipIf(!enabled)("API", async () => {
       // NRIC is kept, FIN expiry and work permit are cleared
       expect(res.body).toMatchObject({
         workPassType: "local",
-        nricFin: "S1234567A",
+        nricFin: "*****567D",
         finExpiry: null,
         workPassNumber: null,
         workPassExpiry: null,
@@ -678,30 +685,27 @@ describe.skipIf(!enabled)("API", async () => {
 
     it("first sign-in enrols an authenticator; no session until the code is entered", async () => {
       const agent = request.agent(app);
-      const res = await agent.post("/api/auth/it-login").send({ email, password }).expect(200);
+      const res = await agent.post("/api/auth/login").send({ email, password }).expect(200);
       expect(res.body.step).toBe("setup");
       expect(res.body.qr).toMatch(/^data:image\/png;base64,/);
       totpSecrets.set(email, res.body.secret);
       await agent.get("/api/auth/me").expect(401);
 
-      await agent.post("/api/auth/it-login/verify").send({ code: "12345" }).expect(400);
-      const wrong = await agent.post("/api/auth/it-login/verify").send({ code: "000000" });
+      await agent.post("/api/auth/mfa/verify").send({ code: "12345" }).expect(400);
+      const wrong = await agent.post("/api/auth/mfa/verify").send({ code: "000000" });
       expect(wrong.status).toBe(401);
       await agent
-        .post("/api/auth/it-login/verify")
+        .post("/api/auth/mfa/verify")
         .send({ code: codeFor(email) })
         .expect(200);
       expect((await agent.get("/api/auth/me").expect(200)).body.email).toBe(email);
     });
 
     it("later sign-ins only ask for the code (the secret is never sent again)", async () => {
-      const res = await request(app)
-        .post("/api/auth/it-login")
-        .send({ email, password })
-        .expect(200);
+      const res = await request(app).post("/api/auth/login").send({ email, password }).expect(200);
       expect(res.body).toEqual({ step: "verify" });
       await request(app)
-        .post("/api/auth/it-login/verify")
+        .post("/api/auth/mfa/verify")
         .send({ code: codeFor(email) })
         .expect(401);
     });
@@ -709,9 +713,9 @@ describe.skipIf(!enabled)("API", async () => {
     it("an unreadable 2FA secret gives a clear message, not a server error", async () => {
       const user = (await userRepository.findByEmail(email))!;
       await userRepository.update(user.id, { totpSecret: "not-decryptable" });
-      const res = await request(app).post("/api/auth/it-login").send({ email, password });
+      const res = await request(app).post("/api/auth/login").send({ email, password });
       expect(res.status).toBe(403);
-      expect(res.body.error).toMatch(/reset-2fa/);
+      expect(res.body.error).toMatch(/reset your two-factor/);
     });
 
     it("IT can reset another account's 2FA; it re-enrols at next sign-in", async () => {
@@ -723,10 +727,7 @@ describe.skipIf(!enabled)("API", async () => {
       const target = users.find((u) => u.email === email)!;
       expect(target.totpEnabled).toBe(true);
       await itAgent.post(`/api/users/${target.id}/reset-2fa`).expect(204);
-      const res = await request(app)
-        .post("/api/auth/it-login")
-        .send({ email, password })
-        .expect(200);
+      const res = await request(app).post("/api/auth/login").send({ email, password }).expect(200);
       expect(res.body.step).toBe("setup");
       expect(res.body.secret).not.toBe(totpSecrets.get(email));
     });

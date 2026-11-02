@@ -11,18 +11,15 @@ interface AuditEntry {
   summary: string;
 }
 
-// Saves an audit entry. Errors are only logged because the action already worked
+// Saves an audit entry in the request's transaction: if it fails, the change fails too.
+// Never put passwords, tokens, NRIC/FIN or document contents in the summary
 export async function record(actor: Actor | null, entry: AuditEntry, actorEmail?: string) {
-  try {
-    await auditRepository.insert({
-      ...entry,
-      actorId: actor?.id ?? null,
-      actorEmail: actor?.email ?? actorEmail ?? null,
-      ipAddress: actor?.ip ?? null,
-    });
-  } catch (err) {
-    console.error("[audit] failed to record", entry, err);
-  }
+  await auditRepository.insert({
+    ...entry,
+    actorId: actor?.id ?? null,
+    actorEmail: actor?.email ?? actorEmail ?? null,
+    ipAddress: actor?.ip ?? null,
+  });
 }
 
 export function list(query: ListAuditLogQuery) {
