@@ -160,8 +160,31 @@ describe.skipIf(!ownerUrl)("upgrade from the production schema", async () => {
       ["ivan@prod.test", "it", "active", "hash"],
       ["iris@prod.test", "it", "active", "hash"],
     ]);
-    const { rows: settings } = await pool.query(`select mfa_policy from app_settings`);
-    expect(settings).toEqual([{ mfa_policy: "optional" }]);
+  });
+
+  it("maps it to Tenant admin, admin and hr to User plus their team, and routes reminders", async () => {
+    const { rows } = await pool.query(`
+      select u.email, r.key as role, coalesce(string_agg(t.name, ',' order by t.name), '') as teams
+      from users u
+      join user_roles ur on ur.user_id = u.id
+      join roles r on r.id = ur.role_id
+      left join team_members tm on tm.user_id = u.id
+      left join teams t on t.id = tm.team_id
+      group by u.id, r.key order by u.id`);
+    expect(rows.map((r) => [r.email, r.role, r.teams])).toEqual([
+      ["ada@prod.test", "user", "Administrative"],
+      ["hana@prod.test", "user", "HR"],
+      ["ivan@prod.test", "tenant_admin", ""],
+      ["iris@prod.test", "tenant_admin", ""],
+    ]);
+    const { rows: settings } = await pool.query(`
+      select s.mfa_policy, e.name as employee_team, c.name as company_team
+      from app_settings s
+      left join teams e on e.id = s.employee_team_id
+      left join teams c on c.id = s.company_team_id`);
+    expect(settings).toEqual([
+      { mfa_policy: "optional", employee_team: "HR", company_team: "Administrative" },
+    ]);
   });
 
   it("is idempotent", async () => {
@@ -196,17 +219,29 @@ describe.skipIf(!ownerUrl)("upgrade from the production schema", async () => {
 
   it("rolls back to the production schema and data, and upgrades again", async () => {
     const { rollback } = await import("../scripts/rollback/0015_auth_hardening");
+    const { rollback: rollbackRoles } = await import("../scripts/rollback/0016_roles_and_teams");
     const { decryptLegacyTotp } = await import("../src/lib/crypto");
     // Someone signed in (Argon2id hash) and someone was invited after the upgrade
     await pool.query(
       `update users set password_hash = '$argon2id$v=19$x' where email = 'ada@prod.test'`
     );
-    await pool.query(
-      `insert into users (name, email, role, status) values ('New', 'new@prod.test', 'hr', 'invited')`
-    );
+    // A viewer invited after the upgrade (no old role exists for viewers)
+    await pool.query(`
+      with u as (insert into users (name, email, status) values ('New', 'new@prod.test', 'invited') returning id)
+      insert into user_roles (user_id, role_id) select u.id, r.id from u, roles r where r.key = 'viewer'`);
 
     const client = await pool.connect();
     try {
+      // Newest first
+      expect(await rollbackRoles(client)).toEqual({ deactivated: ["new@prod.test"] });
+      const { rows: roles } = await client.query(`select email, role from users order by id`);
+      expect(roles.map((r) => [r.email, r.role])).toEqual([
+        ["ada@prod.test", "admin"],
+        ["hana@prod.test", "hr"],
+        ["ivan@prod.test", "it"],
+        ["iris@prod.test", "it"],
+        ["new@prod.test", "admin"],
+      ]);
       const result = await rollback(client, KEYS);
       expect(result).toMatchObject({
         nricDecrypted: NRICS.length,
@@ -237,8 +272,12 @@ describe.skipIf(!ownerUrl)("upgrade from the production schema", async () => {
       ["new@prod.test", false],
     ]);
 
-    // Upgrading again works
+    // Upgrading again works, with the same role mapping
     await migrate(db, { migrationsFolder: MIGRATIONS });
+    const { rows: again } = await pool.query(`
+      select u.email, r.key from users u join user_roles ur on ur.user_id = u.id
+      join roles r on r.id = ur.role_id where u.email = 'hana@prod.test'`);
+    expect(again).toEqual([{ email: "hana@prod.test", key: "user" }]);
     expect(await runDataSteps(db, KEYS)).toEqual({
       nricEncrypted: NRICS.length,
       totpReencrypted: 1,

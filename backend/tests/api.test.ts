@@ -14,14 +14,10 @@ describe.skipIf(!enabled)("API", async () => {
   const { createApp } = await import("../src/app");
   const { db, pool } = await import("../src/db");
   const schema = await import("../src/db/schema");
-  const { inArray } = await import("drizzle-orm");
+  const { eq, inArray } = await import("drizzle-orm");
   const userRepository = await import("../src/modules/users/user.repository");
   const { hashPassword } = await import("../src/lib/passwords");
   const { lastEmailTo, tokenIn } = await import("./outbox");
-  // Department access comes from lib/departments.ts
-  const { canAccess } = await import("../src/lib/departments");
-  const hrHasAdministrative = canAccess("hr", "administrative");
-  const hrHasProcurement = canAccess("hr", "procurement");
 
   const app = createApp();
   const tag = crypto.randomUUID().slice(0, 8);
@@ -64,11 +60,21 @@ describe.skipIf(!enabled)("API", async () => {
 
   beforeAll(async () => {
     const passwordHash = await hashPassword(password);
-    for (const role of ["admin", "hr", "it"] as const) {
+    // Like production after migration 0016: it is a Tenant admin; admin and hr are
+    // Users in the Administrative and HR teams, which get the reminders
+    const teamId = async (name: string) =>
+      (await db.select().from(schema.teams).where(eq(schema.teams.name, name)))[0].id;
+    const setup = {
+      admin: { role: "user", teamIds: [await teamId("Administrative")] },
+      hr: { role: "user", teamIds: [await teamId("HR")] },
+      it: { role: "tenant_admin", teamIds: [] },
+    } as const;
+    for (const name of ["admin", "hr", "it"] as const) {
       const u = await userRepository.create({
-        name: `Test ${role}`,
-        email: emailFor(role),
-        role,
+        name: `Test ${name}`,
+        email: emailFor(name),
+        ...setup[name],
+        teamIds: [...setup[name].teamIds],
         passwordHash,
       });
       created.users.push(u.id);
@@ -125,7 +131,7 @@ describe.skipIf(!enabled)("API", async () => {
         .post("/api/auth/login")
         .send({ email: emailFor("admin"), password })
         .expect(200);
-      expect(staff.body).toMatchObject({ email: emailFor("admin"), role: "admin" });
+      expect(staff.body).toMatchObject({ email: emailFor("admin"), role: "user" });
       expect(staff.body.permissions).toContain("employees.read");
     });
 
@@ -133,7 +139,7 @@ describe.skipIf(!enabled)("API", async () => {
       const agent = await signIn(emailFor("hr"));
       expect((await agent.get("/api/auth/me").expect(200)).body).toMatchObject({
         email: emailFor("hr"),
-        role: "hr",
+        role: "user",
       });
       await agent.post("/api/auth/logout").expect(204);
       await agent.get("/api/auth/me").expect(401);
@@ -157,19 +163,19 @@ describe.skipIf(!enabled)("API", async () => {
     });
   });
 
-  describe("department permissions", () => {
-    it("IT can't reach the compliance app", async () => {
+  describe("roles", () => {
+    it("tenant admins (IT) use the main app too", async () => {
       for (const path of [
         "/api/employees",
         "/api/employee-certificates",
         "/api/compliance/summary",
         "/api/projects",
       ]) {
-        expect((await itAgent.get(path)).status).toBe(403);
+        expect((await itAgent.get(path)).status).toBe(200);
       }
     });
 
-    it("only IT manages accounts and reads the audit log", async () => {
+    it("only tenant admins manage accounts and read the audit log", async () => {
       for (const agent of [admin, hr]) {
         expect((await agent.get("/api/users")).status).toBe(403);
         expect((await agent.get("/api/audit-logs")).status).toBe(403);
@@ -177,18 +183,14 @@ describe.skipIf(!enabled)("API", async () => {
       await itAgent.get("/api/users").expect(200);
     });
 
-    it("HR's access to Administrative and Procurement follows lib/departments.ts", async () => {
-      const administrative = hrHasAdministrative ? 200 : 403;
-      for (const path of ["/api/company-certificates", "/api/equipment"]) {
-        expect((await hr.get(path)).status).toBe(administrative);
+    it("users see every department; only tenant admins manage the certification catalog", async () => {
+      for (const path of ["/api/company-certificates", "/api/equipment", "/api/procurement"]) {
+        expect((await hr.get(path)).status).toBe(200);
       }
-      expect((await hr.get("/api/procurement")).status).toBe(hrHasProcurement ? 200 : 403);
-      const ct = await hr
+      await hr
         .post("/api/certification-types")
-        .send({ name: `HR type ${tag}`, validityMonths: 1 });
-      expect(ct.status).toBe(hrHasAdministrative ? 201 : 403);
-      if (ct.status === 201) created.certTypes.push(ct.body.id);
-      // Lookups every staff role needs
+        .send({ name: `HR type ${tag}`, validityMonths: 1 })
+        .expect(403);
       await hr.get("/api/certification-types").expect(200);
       await hr.get("/api/projects").expect(200);
     });
@@ -201,16 +203,20 @@ describe.skipIf(!enabled)("API", async () => {
     it("invites accounts and rejects duplicate emails", async () => {
       const res = await itAgent
         .post("/api/users")
-        .send({ name: "New User", email, role: "hr" })
+        .send({ name: "New User", email, role: "user" })
         .expect(201);
       userId = res.body.id;
       created.users.push(userId);
-      expect(res.body).toMatchObject({ status: "invited", role: "hr", inviteSent: true });
+      expect(res.body).toMatchObject({ status: "invited", role: "user", inviteSent: true });
       expect(res.body.passwordHash).toBeUndefined();
       expect(
-        (await itAgent.post("/api/users").send({ name: "Dup", email, role: "hr" })).status
+        (await itAgent.post("/api/users").send({ name: "Dup", email, role: "user" })).status
       ).toBe(409);
-      await itAgent.post("/api/users").send({ name: "x", email: "bad", role: "hr" }).expect(400);
+      await itAgent.post("/api/users").send({ name: "x", email: "bad", role: "user" }).expect(400);
+      await itAgent
+        .post("/api/users")
+        .send({ name: "x", email: "x@test.local", role: "hr" })
+        .expect(400);
       // IT never sets passwords
       await itAgent
         .post(`/api/users/${userId}/reset-password`)
@@ -258,7 +264,7 @@ describe.skipIf(!enabled)("API", async () => {
       const session = request.agent(app);
       await session.post("/api/auth/login").send({ email, password: "newpassword456" }).expect(200);
       await session.get("/api/users").expect(403);
-      await itAgent.patch(`/api/users/${userId}`).send({ role: "it" }).expect(200);
+      await itAgent.patch(`/api/users/${userId}`).send({ role: "tenant_admin" }).expect(200);
       await session.get("/api/users").expect(401);
     });
 
@@ -266,7 +272,7 @@ describe.skipIf(!enabled)("API", async () => {
       const self = created.users[2];
       expect((await itAgent.post(`/api/users/${self}/deactivate`)).status).toBe(400);
       expect((await itAgent.delete(`/api/users/${self}`)).status).toBe(400);
-      expect((await itAgent.patch(`/api/users/${self}`).send({ role: "admin" })).status).toBe(400);
+      expect((await itAgent.patch(`/api/users/${self}`).send({ role: "user" })).status).toBe(400);
     });
 
     it("records account changes and sign-ins in the audit log", async () => {
@@ -435,14 +441,14 @@ describe.skipIf(!enabled)("API", async () => {
   describe("certification types & records", () => {
     let recordId: number;
 
-    it("admin maintains the catalog", async () => {
-      const res = await admin
+    it("tenant admins maintain the catalog", async () => {
+      const res = await itAgent
         .post("/api/certification-types")
         .send({ name: `Type ${tag}`, issuingBody: "Body", validityMonths: 24 })
         .expect(201);
       certTypeId = res.body.id;
       created.certTypes.push(certTypeId);
-      await admin
+      await itAgent
         .post("/api/certification-types")
         .send({ name: "x", validityMonths: 0 })
         .expect(400);
@@ -677,7 +683,7 @@ describe.skipIf(!enabled)("API", async () => {
       const u = await userRepository.create({
         name: "Second IT",
         email,
-        role: "it",
+        role: "tenant_admin",
         passwordHash: await hashPassword(password),
       });
       created.users.push(u.id);
@@ -901,49 +907,35 @@ describe.skipIf(!enabled)("API", async () => {
   });
 
   describe("compliance views", () => {
-    const hrDepartments = hrHasAdministrative ? ["hr", "administrative"] : ["hr"];
-
-    it("Renewals are scoped to the departments a role can access", async () => {
-      const adminItems = (await admin.get("/api/compliance/items?within=60").expect(200)).body as {
+    it("Renewals list every kind a user can see", async () => {
+      const items = (await hr.get("/api/compliance/items?within=60").expect(200)).body as {
         kind: string;
-        department: string;
         daysLeft: number;
       }[];
-      expect(adminItems.every((i) => i.daysLeft <= 60)).toBe(true);
-      expect(adminItems.some((i) => i.kind === "equipment_inspection")).toBe(true);
-
-      const hrItems = (await hr.get("/api/compliance/items").expect(200)).body as {
-        department: string;
-      }[];
-      expect(hrItems.length).toBeGreaterThan(0);
-      expect(hrItems.every((i) => hrDepartments.includes(i.department))).toBe(true);
-      const hrEquipment = (
+      expect(items.every((i) => i.daysLeft <= 60)).toBe(true);
+      expect(items.some((i) => i.kind === "equipment_inspection")).toBe(true);
+      const equipment = (
         await hr.get("/api/compliance/items?kinds=equipment_inspection").expect(200)
-      ).body;
-      expect(hrEquipment.length > 0).toBe(hrHasAdministrative);
+      ).body as { kind: string }[];
+      expect(equipment.every((i) => i.kind === "equipment_inspection")).toBe(true);
       await hr.get("/api/compliance/items?kinds=bogus").expect(400);
     });
 
-    it("Overview summary is scoped to the departments a role can access", async () => {
+    it("the Overview summary has both departments and every count", async () => {
       const a = (await admin.get("/api/compliance/summary").expect(200)).body;
       expect(a.departments.map((d: { department: string }) => d.department)).toEqual([
         "hr",
         "administrative",
       ]);
       expect(a.counts).toHaveProperty("equipment");
-      const h = (await hr.get("/api/compliance/summary").expect(200)).body;
-      expect(h.departments.map((d: { department: string }) => d.department)).toEqual(hrDepartments);
-      expect("equipment" in h.counts).toBe(hrHasAdministrative);
     });
 
-    it("Reminder log is scoped to the departments a role can access", async () => {
-      const adminLog = (await admin.get("/api/notifications/log").expect(200)).body as {
+    it("the Reminder log shows every kind a user can see", async () => {
+      const log = (await admin.get("/api/notifications/log").expect(200)).body as {
         kind: string;
       }[];
-      expect(adminLog.some((e) => e.kind === "equipment_inspection")).toBe(true);
-      const hrLog = (await hr.get("/api/notifications/log").expect(200)).body as { kind: string }[];
-      expect(hrLog.some((e) => e.kind === "work_pass")).toBe(true);
-      expect(hrLog.some((e) => e.kind === "equipment_inspection")).toBe(hrHasAdministrative);
+      expect(log.some((e) => e.kind === "equipment_inspection")).toBe(true);
+      expect(log.some((e) => e.kind === "work_pass")).toBe(true);
     });
   });
 });

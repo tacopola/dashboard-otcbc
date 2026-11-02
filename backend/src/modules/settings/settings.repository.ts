@@ -2,19 +2,31 @@ import { eq } from "drizzle-orm";
 import { db } from "../../db";
 import { appSettings } from "../../db/schema";
 
-type SettingsUpdate = Partial<Omit<typeof appSettings.$inferInsert, "id">>;
+type Settings = {
+  mfaPolicy: "optional" | "required";
+  employeeTeamId: number | null;
+  companyTeamId: number | null;
+};
 
-// The one settings row (the migration creates it)
-export async function get() {
+const DEFAULTS: Settings = { mfaPolicy: "optional", employeeTeamId: null, companyTeamId: null };
+
+// The one settings row (the migration creates it). Missing = defaults
+export async function get(): Promise<Settings> {
   const [row] = await db.select().from(appSettings).where(eq(appSettings.id, 1));
-  return row ?? { id: 1, mfaPolicy: "optional" as const, updatedAt: new Date() };
+  return row
+    ? {
+        mfaPolicy: row.mfaPolicy,
+        employeeTeamId: row.employeeTeamId,
+        companyTeamId: row.companyTeamId,
+      }
+    : DEFAULTS;
 }
 
-export async function update(values: SettingsUpdate) {
-  const [row] = await db
+export async function update(values: Partial<Settings>) {
+  const now = new Date();
+  await db
     .insert(appSettings)
-    .values({ id: 1, ...values, updatedAt: new Date() })
-    .onConflictDoUpdate({ target: appSettings.id, set: { ...values, updatedAt: new Date() } })
-    .returning();
-  return row;
+    .values({ id: 1, ...values, updatedAt: now })
+    .onConflictDoUpdate({ target: appSettings.id, set: { ...values, updatedAt: now } });
+  return get();
 }

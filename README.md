@@ -37,7 +37,7 @@ npm run dev                        # app on http://localhost:5173 (proxies /api 
 | `npm run typecheck` / `lint` / `test` | Checks. API tests need `TEST_DATABASE_URL` (see below) |
 | `npm run db:generate` | Generate a migration after editing `src/db/schema/*` |
 | `npm run db:migrate` | Apply pending migrations, then the data steps that need keys (encrypt NRIC/FIN, re-encrypt 2FA secrets, the app's DB role). In Docker the `migrate` service runs it before the backend starts |
-| `npm run create-it` / `create-admin` | Bootstrap an IT (or admin) account from the CLI; IT invites everyone else |
+| `npm run create-it` | Bootstrap the first tenant admin (IT) from the CLI; it invites everyone else |
 | `npm run reset-2fa -- email` | Lock-out recovery: clear an account's 2FA (and sign it out) so it re-enrols at next sign-in |
 | `npm run db:seed` | Sample certification types |
 | `npm run check-expiry` | Run the daily status refresh + reminder scan once, now |
@@ -95,9 +95,11 @@ HTTP → middleware (auth, upload) → routes → controller → service → rep
 backend/
 ├── src/
 │   ├── modules/
-│   │   ├── auth/                    staff + IT sign-in, logout, current user
-│   │   ├── users/                   account provisioning (IT only)
-│   │   ├── audit/                   audit log of sign-ins and changes (IT only)
+│   │   ├── auth/                    sign-in, 2FA, emailed links, logout, current user
+│   │   ├── users/                   accounts, roles and team memberships (tenant admins)
+│   │   ├── teams/                   teams, which route reminder emails (tenant admins)
+│   │   ├── settings/                2FA policy and reminder routing (tenant admins)
+│   │   ├── audit/                   audit log of sign-ins and changes (tenant admins)
 │   │   ├── employees/               people tracked, incl. work pass + passport (HR)
 │   │   ├── employee-certificates/   certificate records per employee (HR)
 │   │   ├── certification-types/     the catalog, table: certifications (Administrative)
@@ -136,57 +138,61 @@ Each module has `*.routes.ts`, `*.controller.ts`, `*.service.ts`, `*.repository.
   - Unique-constraint violations become 409.
   - Anything unexpected becomes 500, and the message is hidden in production.
 
-### Auth, roles and departments
+### Auth, roles and teams
 
 Sessions are rows in `sessions`. The cookie (`__Host-dashboard_session`, httpOnly,
 SameSite=Lax; `dashboard_session` on local http) holds a random token and the table stores
 only its SHA-256. A session ends after 12 hours without a request or 7 days regardless, on
 sign-out, and for all of a user's devices on a password reset, role change, deactivation
-or 2FA reset. `authenticate` guards every route except `/api/auth/*` and loads the account
-on each request. Each module declares its role rules in its routes file with
-`requireRole(...)`; the NRIC/FIN reveal and settings use `requirePermission(...)`.
+or 2FA reset. `authenticate` loads the account on each request.
 
-There are three roles and one sign-in page (`/login`; `/it/login` redirects there):
+**Permissions** are strings (`employees.read`, `records.write`, `users.manage`, ...) in
+`backend/src/lib/permissions.ts`, with a copy in `frontend/src/lib/permissions.ts` that a
+test keeps identical. Every API route declares one with `requirePermission(...)`, or is
+marked `publicRoute(...)` (sign-in, emailed links, your own account, health);
+`tests/routes.test.ts` fails on any route with neither, and `tests/roles.test.ts` calls
+every route as every role. The web app hides what you can't do (`can()`,
+`RequirePermission`), but that's cosmetic: the API decides.
 
-- **`/login`, the main app:** for `admin` and `hr`. The sidebar has Overview, Calendar,
-  the department tabs, and the Reminder log.
-  - **HR** contains Employees, Office staff work passes, Worker work passes, Passports,
-    Office staff certificates, Worker certificates, and Renewals (employee certificates,
-    work passes, passports).
-  - **Administrative** contains All certificates, Company certificates, Certification types,
-    Projects & sites, Equipment / Machine, and Renewals (company certificates, equipment
-    inspections). An employee can be assigned to several projects at once.
-  - **Procurement** contains Architectural, Structural, Mechanical, and Electrical. Each is a
-    purchase register (request → approved → ordered → delivered). Totals are in S$; an item
-    is flagged late when it's still open after its required-by date.
-- **`/it`, the IT portal:** for `it` only. It has an IT overview (with the two-factor
-  setting for staff), User accounts (invite, edit, deactivate/reactivate, send a reset
-  link, reset 2FA, delete), and the Audit log. IT accounts can't use the main app, and
-  admin/HR accounts can't use the IT portal.
+**Roles** (one per user, `user_roles`). Their permissions live in code, so they can't be
+edited:
 
-**Department access** is defined in one map, `DEPARTMENT_ROLES`, in
-`backend/src/lib/departments.ts` (which enforces it) and `frontend/src/lib/departments.ts`
-(which shows/hides tabs). Overview, Calendar, and the Reminder log only show departments
-the role can access.
-
-> **Temporary: combined staff view.** For the client demo, `admin` and `hr` both get
-> every department. To restrict HR to the HR department, set `administrative: ["admin"]`
-> (and `procurement` as agreed) in **both** files. The API tests read the same map, so
-> they pass either way.
-
-| | admin | hr | it |
+| | Tenant admin | User | Viewer |
 |---|---|---|---|
-| Overview, Calendar, Reminder log, HR, Administrative, Procurement | ✓ | ✓ (temporary, see above) | |
-| User accounts, audit log | | | ✓ |
+| Overview totals, Excel export of them | ✓ | ✓ | ✓ |
+| HR, Administrative, Procurement, Calendar, Reminder log, the full NRIC/FIN | ✓ | ✓ | |
+| Certification types (create, edit, delete) | ✓ | read only | |
+| Users & settings: accounts, roles, teams, settings, audit log | ✓ | | |
 
-IT can't deactivate, delete, or change the role of its own account. Nobody can remove the
-last active IT account.
+- **Tenant admin** is IT. It always uses two-factor sign-in, and nobody can demote,
+  deactivate or delete the last active one. Nobody can change their own role or
+  deactivate themselves.
+- **User** is everyone who works with the records (the old admin and HR accounts).
+- **Viewer** sees the Overview totals only, never named people or records.
 
-Reminder emails go to every active admin and HR account. They cover employee and company
-certificates, equipment inspections, work passes, and passports, and are sent at 30, 14, and
-7 days before expiry and on expiry. Equipment, work passes and passports are renewed by
-updating their date;
-the reminder log is keyed by expiry date, so a renewal starts a fresh round of reminders.
+**Teams** (`teams`, `team_members`) only decide who gets reminder emails; they grant
+nothing. Users & settings → Reminder emails picks the team for employee items (employee
+certificates, work passes, passports; "HR" after the upgrade) and for company items
+(company certificates, equipment inspections; "Administrative"). With no team, every
+active tenant admin and user gets them. Viewers never do, even in a team.
+
+There is one sign-in page (`/login`). The sidebar shows what the role allows:
+- **HR** contains Employees, Office staff work passes, Worker work passes, Passports,
+  Office staff certificates, Worker certificates, and Renewals (employee certificates,
+  work passes, passports).
+- **Administrative** contains All certificates, Company certificates, Certification types,
+  Projects & sites, Equipment / Machine, and Renewals (company certificates, equipment
+  inspections). An employee can be assigned to several projects at once.
+- **Procurement** contains Architectural, Structural, Mechanical, and Electrical. Each is a
+  purchase register (request → approved → ordered → delivered). Totals are in S$; an item
+  is flagged late when it's still open after its required-by date.
+- **Users & settings** (`/settings`, tenant admins; the old `/it/*` URLs redirect here):
+  accounts (invite, role, teams, deactivate, reset link, reset 2FA, delete), roles,
+  teams, two-factor policy, reminder routing, and the audit log.
+
+Reminders are sent at 30, 14, and 7 days before expiry and on expiry. Equipment, work
+passes and passports are renewed by updating their date; the reminder log is keyed by
+expiry date, so a renewal starts a fresh round of reminders.
 
 ### Security
 
@@ -195,8 +201,8 @@ the reminder log is keyed by expiry date, so a renewal starts a fresh round of r
   emailed invite (72 hours, single use) and anyone can use **Forgot password** (a 30-minute,
   single-use link; the answer is the same whether or not the account exists). Links are
   stored only as hashes.
-- **Two-factor sign-in (TOTP):** always on for IT; for admin and HR it's optional unless IT
-  sets it to required (IT overview). Anyone can turn it on under Account security (the
+- **Two-factor sign-in (TOTP):** always on for tenant admins; for users and viewers it's
+  optional unless a tenant admin sets it to required (Users & settings). Anyone can turn it on under Account security (the
   shield icon by the sign-out button). Each code works once, and setup gives 10 single-use
   recovery codes. Secrets are encrypted with `MFA_ENCRYPTION_KEY`. A half-finished sign-in
   lasts 5 minutes and allows 5 wrong codes. IT can **Reset 2FA**; if every IT account is
@@ -257,43 +263,44 @@ the workers' certificates, equipment / machines, and procurement.
 
 All responses are JSON. Errors are always `{ "error": string, "details"?: [...] }`.
 
-| Method | Path | Who | Notes |
+| Method | Path | Needs | Notes |
 |---|---|---|---|
 | POST | `/api/auth/login` | anyone | `{ email, password }` → user, or `{ step: "verify" }` / `{ step: "setup", qr, secret }` when 2FA applies |
 | POST | `/api/auth/mfa/verify`, `/api/auth/mfa/recover` | mid sign-in | `{ code }` (6 digits, or a recovery code) → user, sets cookie |
 | POST | `/api/auth/password/forgot`, `/password/reset`, `/invite/accept` | anyone | forgot: `{ email }` → 204 always; reset/accept: `{ token, password }` |
 | GET/POST | `/api/auth/mfa`, `/mfa/setup`, `/mfa/enable`, `/mfa/recovery-codes`, `/mfa/disable` | signed in | your own 2FA |
-| GET/PATCH | `/api/settings` | it | `{ mfaPolicy: "optional" \| "required" }` |
+| GET/PATCH | `/api/settings` | `settings.manage` | `{ mfaPolicy, employeeTeamId, companyTeamId }` (team id or null = everyone) |
+| GET/POST, PATCH/DELETE | `/api/teams[/:id]` | `users.manage` | `{ name }`; includes `memberCount` |
 | POST | `/api/auth/logout` | anyone | 204 |
 | GET | `/api/auth/me` | signed in | current user, 401 if signed out/deactivated |
-| GET | `/api/users` | it | includes `status`: invited, active or suspended |
-| PATCH/DELETE | `/api/users/:id` | it | PATCH: name, email, role |
-| POST | `/api/users` | it | `{ name, email, role }` → invited account, emails the invite |
-| POST | `/api/users/:id/activate`, `/deactivate`, `/send-password-reset`, `/resend-invite`, `/reset-2fa` | it | deactivate and reset-2fa end the user's sessions |
-| GET | `/api/audit-logs` | it | `?q=&action=<prefix>&limit=&offset=` → `{ entries, total }` |
-| GET/POST | `/api/procurement` | procurement dept | `?category=architectural\|structural\|mechanical\|electrical`; items include `total`, `late` |
-| PATCH/DELETE | `/api/procurement/:id` | procurement dept | status → `delivered` records today's date if none given |
-| GET | `/api/procurement/summary` | procurement dept | `{ open, late, openValue }` for the Overview |
-| GET | `/api/employees/:id` | HR dept | one employee (profile page) |
+| GET | `/api/users` | `users.manage` | includes `role`, `teamIds`, `status` (invited, active or suspended) |
+| PATCH/DELETE | `/api/users/:id` | `users.manage` | PATCH: name, email, role (`tenant_admin`, `user`, `viewer`), teamIds; a role change signs them out |
+| POST | `/api/users` | `users.manage` | `{ name, email, role, teamIds? }` → invited account, emails the invite |
+| POST | `/api/users/:id/activate`, `/deactivate`, `/send-password-reset`, `/resend-invite`, `/reset-2fa` | `users.manage` | deactivate and reset-2fa end the user's sessions |
+| GET | `/api/audit-logs` | `audit.read` | `?q=&action=<prefix>&limit=&offset=` → `{ entries, total }` |
+| GET/POST | `/api/procurement` | `procurement.read` / `.write` | `?category=architectural\|structural\|mechanical\|electrical`; items include `total`, `late` |
+| PATCH/DELETE | `/api/procurement/:id` | `procurement.write` | status → `delivered` records today's date if none given |
+| GET | `/api/procurement/summary` | `dashboard.read` | `{ open, late, openValue }` for the Overview |
+| GET | `/api/employees/:id` | `employees.read` | one employee (profile page) |
 | GET | `/api/employees/:id/nric` | `employees.read_sensitive` | the full NRIC/FIN; audited |
-| POST | `/api/employees/import`, `/api/employee-certificates/import`, `/api/equipment/import` | as the module | `{ rows: [...] }`, max 2000; all-or-nothing |
-| GET/POST | `/api/employees` | HR dept | `?type=office_staff\|worker`; includes `projects`, work pass, passport |
-| PATCH/DELETE | `/api/employees/:id` | HR dept | delete cascades to certificate records |
-| GET/POST | `/api/employee-certificates` | HR dept | `?employeeType=`; POST is multipart (`file` optional) |
-| DELETE | `/api/employee-certificates/:id` | HR dept | |
-| GET | `/api/employee-certificates/:id/file` | HR dept | download the uploaded file |
-| GET | `/api/certification-types` | admin, hr | |
-| POST/PATCH/DELETE | `/api/certification-types[/:id]` | Administrative dept | delete cascades to certificate records |
-| GET/POST, DELETE | `/api/company-certificates[/:id]` | Administrative dept | POST is multipart |
-| GET | `/api/company-certificates/:id/file` | Administrative dept | |
-| GET | `/api/projects` | admin, hr | with headcount, non-compliant workers, equipment counts |
-| POST/PATCH/DELETE | `/api/projects[/:id]` | Administrative dept | delete unassigns employees/equipment |
-| POST, DELETE | `/api/projects/:id/employees[/:employeeId]` | Administrative dept | assign / remove a worker; POST body `{ employeeId }` |
-| GET/POST, PATCH/DELETE | `/api/equipment[/:id]` | Administrative dept | POST/PATCH multipart (inspection certificate `file`) |
-| GET | `/api/equipment/:id/file` | Administrative dept | |
-| GET | `/api/compliance/summary` | admin, hr | Overview data, scoped by role |
-| GET | `/api/compliance/items` | admin, hr | `?within=<days>&kinds=a,b`; scoped by role |
-| GET | `/api/notifications/log` | admin, hr | reminders sent, scoped by role |
+| POST | `/api/employees/import`, `/api/employee-certificates/import`, `/api/equipment/import` | the module's write permission | `{ rows: [...] }`, max 2000; all-or-nothing |
+| GET/POST | `/api/employees` | `employees.read` / `.write` | `?type=office_staff\|worker`; includes `projects`, work pass, passport |
+| PATCH/DELETE | `/api/employees/:id` | `employees.write` | delete cascades to certificate records |
+| GET/POST | `/api/employee-certificates` | `records.read` / `.write` | `?employeeType=`; POST is multipart (`file` optional) |
+| DELETE | `/api/employee-certificates/:id` | `records.write` | |
+| GET | `/api/employee-certificates/:id/file` | `documents.read` | download the uploaded file |
+| GET | `/api/certification-types` | `records.read` | |
+| POST/PATCH/DELETE | `/api/certification-types[/:id]` | `compliance_types.manage` | delete cascades to certificate records |
+| GET/POST, DELETE | `/api/company-certificates[/:id]` | `records.read` / `.write` | POST is multipart |
+| GET | `/api/company-certificates/:id/file` | `documents.read` | |
+| GET | `/api/projects` | `records.read` | with headcount, non-compliant workers, equipment counts |
+| POST/PATCH/DELETE | `/api/projects[/:id]` | `units.manage` | delete unassigns employees/equipment |
+| POST, DELETE | `/api/projects/:id/employees[/:employeeId]` | `units.manage` | assign / remove a worker; POST body `{ employeeId }` |
+| GET/POST, PATCH/DELETE | `/api/equipment[/:id]` | `assets.read` / `.write` | POST/PATCH multipart (inspection certificate `file`) |
+| GET | `/api/equipment/:id/file` | `documents.read` | |
+| GET | `/api/compliance/summary` | `dashboard.read` | Overview totals; named items only for kinds you can see |
+| GET | `/api/compliance/items` | `records.read` | `?within=<days>&kinds=a,b` |
+| GET | `/api/notifications/log` | `records.read` | reminders sent |
 | GET | `/api/health` | anyone | liveness check |
 
 Create returns 201, delete returns 204, and an unknown id returns 404. A certificate's

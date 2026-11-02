@@ -3,20 +3,13 @@ import type { CookieOptions } from "express";
 import { env } from "../config/env";
 import { SYSTEM_ROLES, type Permission, type RoleKey } from "./permissions";
 
-export type Role = "admin" | "hr" | "it";
-
-export const STAFF_ROLES: Role[] = ["admin", "hr"];
-
-// TEMPORARY until roles move to user_roles: it = Tenant admin, admin and hr = User
-export const roleKeyOf = (role: Role): RoleKey => (role === "it" ? "tenant_admin" : "user");
-
-export const permissionsOf = (role: Role): readonly Permission[] =>
-  SYSTEM_ROLES[roleKeyOf(role)].permissions;
+export const permissionsOf = (role: RoleKey): readonly Permission[] =>
+  SYSTEM_ROLES[role].permissions;
 
 export interface SessionUser {
   id: number;
   email: string;
-  role: Role;
+  role: RoleKey;
   permissions: readonly Permission[];
 }
 

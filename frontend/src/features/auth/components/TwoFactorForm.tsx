@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/api";
-import { homeFor, useAuthActions, type TwoFactorStep, type VerifiedUser } from "../api";
+import { useAuthActions, type TwoFactorStep, type VerifiedUser } from "../api";
 import { RecoveryCodes } from "./RecoveryCodes";
 
 // Sign-in step 2: scan the QR (first time), then enter the code. Or a recovery code
@@ -20,7 +20,7 @@ export function TwoFactorForm({ step, onRestart }: { step: TwoFactorStep; onRest
 
   function done(user: VerifiedUser) {
     finish(user);
-    navigate(homeFor(user), { replace: true });
+    navigate("/", { replace: true });
   }
 
   async function handleSubmit(e: React.FormEvent) {

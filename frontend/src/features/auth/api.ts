@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "@/lib/api";
-import type { Permission } from "@/lib/permissions";
+import type { Permission, RoleKey } from "@/lib/permissions";
 
-export type Role = "admin" | "hr" | "it";
+export type Role = RoleKey;
 
 export interface CurrentUser {
   id: number;
@@ -15,9 +15,6 @@ export interface CurrentUser {
 
 export const can = (user: CurrentUser, permission: Permission) =>
   user.permissions.includes(permission);
-
-// Where each role lands after signing in
-export const homeFor = (user: CurrentUser) => (user.role === "it" ? "/it" : "/");
 
 // After the password, when the account uses MFA: enter the code, or scan the QR first
 export type TwoFactorStep = { step: "verify" } | { step: "setup"; qr: string; secret: string };

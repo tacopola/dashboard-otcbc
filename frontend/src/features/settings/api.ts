@@ -2,8 +2,11 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 
 export interface AppSettings {
-  // Whether staff must use two-factor sign-in. IT always does
+  // Two-factor sign-in for users and viewers. Tenant admins (IT) always need it
   mfaPolicy: "optional" | "required";
+  // Who gets reminders (null = every active tenant admin and user)
+  employeeTeamId: number | null;
+  companyTeamId: number | null;
 }
 
 export const settingsKey = ["settings"] as const;

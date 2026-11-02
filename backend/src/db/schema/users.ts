@@ -10,7 +10,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { roleEnum, userStatusEnum } from "./enums";
 
-// Login accounts (admin, hr, it)
+// Login accounts. Their role is in user_roles
 export const users = pgTable("users", {
   id: serial("id").primaryKey(),
   name: varchar("name", { length: 255 }).notNull(),
@@ -18,7 +18,9 @@ export const users = pgTable("users", {
   // Argon2id (bcrypt for accounts that haven't signed in since; rehashed on sign-in).
   // NULL while invited
   passwordHash: text("password_hash"),
-  role: roleEnum("role").notNull(),
+  // The old role. Replaced by user_roles + team_members; not read any more,
+  // dropped in a later release
+  role: roleEnum("role"),
   // Replaced by status. Not read any more; dropped in a later release
   active: boolean("active").notNull().default(true),
   // Suspended users can't sign in but keep their history

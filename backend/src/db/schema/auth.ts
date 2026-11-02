@@ -11,6 +11,7 @@ import {
   timestamp,
   varchar,
 } from "drizzle-orm/pg-core";
+import { teams } from "./access";
 import { authTokenPurposeEnum, mfaPolicyEnum } from "./enums";
 import { users } from "./users";
 
@@ -23,6 +24,15 @@ export const appSettings = pgTable(
     id: smallint("id").primaryKey().default(1),
     // Whether users and viewers must use MFA. Tenant admins always must
     mfaPolicy: mfaPolicyEnum("mfa_policy").notNull().default("optional"),
+    // Who gets reminders (NULL = every active user who can see records).
+    // Employee team: employee certificates, work passes, passports.
+    // Company team: company certificates, equipment inspections
+    employeeTeamId: integer("employee_team_id").references(() => teams.id, {
+      onDelete: "set null",
+    }),
+    companyTeamId: integer("company_team_id").references(() => teams.id, {
+      onDelete: "set null",
+    }),
     updatedAt: timestamp("updated_at").notNull().defaultNow(),
   },
   (t) => [check("app_settings_single_row", sql`${t.id} = 1`)]

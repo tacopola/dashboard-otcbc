@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/api";
-import { homeFor, needsMfa, useAuthActions, type TwoFactorStep } from "../api";
+import { needsMfa, useAuthActions, type TwoFactorStep } from "../api";
 import { TwoFactorForm } from "./TwoFactorForm";
 
 export function LoginForm() {
@@ -29,7 +29,7 @@ export function LoginForm() {
         setPending(false);
         return;
       }
-      navigate(homeFor(result), { replace: true });
+      navigate("/", { replace: true });
     } catch (err) {
       setError(errorMessage(err));
       setPending(false);

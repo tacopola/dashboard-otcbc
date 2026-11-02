@@ -3,8 +3,9 @@ import { requirePermission } from "../../middleware/auth.middleware";
 import * as settingsController from "./settings.controller";
 
 const router = Router();
+router.use(requirePermission("settings.manage"));
 
-router.get("/", requirePermission("settings.manage"), settingsController.get);
-router.patch("/", requirePermission("settings.manage"), settingsController.update);
+router.get("/", settingsController.get);
+router.patch("/", settingsController.update);
 
 export default router;

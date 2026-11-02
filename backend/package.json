@@ -12,9 +12,8 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx scripts/migrate.ts",
     "db:seed": "tsx scripts/seed.ts",
-    "create-admin": "tsx scripts/create-user.ts admin",
     "check-expiry": "tsx scripts/check-expiry.ts",
-    "create-it": "tsx scripts/create-user.ts it",
+    "create-it": "tsx scripts/create-user.ts tenant_admin",
     "reset-2fa": "tsx scripts/reset-2fa.ts"
   },
   "dependencies": {

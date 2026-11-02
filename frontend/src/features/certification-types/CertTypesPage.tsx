@@ -13,7 +13,7 @@ export function CertTypesPage() {
           <CardTitle>Certification types</CardTitle>
           <CardDescription>
             The reusable catalog records are created from · {certTypes.data.length} type
-            {certTypes.data.length === 1 ? "" : "s"}.
+            {certTypes.data.length === 1 ? "" : "s"}. Managed by IT (tenant admins).
           </CardDescription>
         </CardHeader>
         <CardContent>

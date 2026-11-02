@@ -1,10 +1,12 @@
 import { inTransaction, pool } from "../src/db";
 import { hashPassword, newPasswordSchema } from "../src/lib/passwords";
+import { SYSTEM_ROLES } from "../src/lib/permissions";
 import * as auditService from "../src/modules/audit/audit.service";
 import { roleSchema } from "../src/modules/users/user.schema";
 import * as userRepository from "../src/modules/users/user.repository";
 
-// Bootstrap only (e.g. the first IT account). Everyone else is invited from the Users page
+// Bootstrap only (e.g. the first IT account). Everyone else is invited from
+// Users & settings
 async function main() {
   const [roleArg, name, email, password] = process.argv.slice(2);
   const role = roleSchema.safeParse(roleArg);
@@ -12,9 +14,7 @@ async function main() {
     console.error(
       "Usage: npm run create-it -- \"Full Name\" email@example.com 'a-long-passphrase'"
     );
-    console.error(
-      "   or: npm run create-admin -- \"Full Name\" email@example.com 'a-long-passphrase'"
-    );
+    console.error("   (a Tenant admin; IT invites everyone else from Users & settings)");
     process.exit(1);
   }
   const checked = newPasswordSchema.safeParse(password);
@@ -37,7 +37,7 @@ async function main() {
         action: "user.create",
         entityType: "user",
         entityId: user.id,
-        summary: `Created ${user.role} account ${user.name} <${user.email}> from the command line`,
+        summary: `Created ${SYSTEM_ROLES[user.role].name} account ${user.name} <${user.email}> from the command line`,
       },
       "system (create-user)"
     );
@@ -48,7 +48,7 @@ async function main() {
     process.exit(1);
   }
 
-  console.log(`Created ${created.role} user ${created.email} (id ${created.id}).`);
+  console.log(`Created ${SYSTEM_ROLES[created.role].name} ${created.email} (id ${created.id}).`);
   await pool.end();
 }
 

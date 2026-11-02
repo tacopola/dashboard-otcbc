@@ -48,11 +48,33 @@ async function main() {
     }
     console.log(`2FA: ${readable} of ${totp.length} enabled secrets readable`);
 
-    const { rows: users } = await client.query(
-      "select role, status, count(*)::int n from users group by 1, 2 order by 1, 2"
-    );
-    console.log("Accounts (role, status, count):");
-    for (const u of users) console.log(`  ${u.role}\t${u.status}\t${u.n}`);
+    const { rows: hasRoles } = await client.query("select to_regclass('user_roles') as t");
+    if (hasRoles[0].t) {
+      const { rows: users } = await client.query(`
+        select u.role as old_role, r.key as role, coalesce(string_agg(t.name, ', '), '-') as teams,
+               u.status, count(*)::int n
+        from users u
+        left join user_roles ur on ur.user_id = u.id
+        left join roles r on r.id = ur.role_id
+        left join team_members tm on tm.user_id = u.id
+        left join teams t on t.id = tm.team_id
+        group by u.id, 1, 2, 4
+      `);
+      const tally = new Map<string, number>();
+      for (const u of users) {
+        if (!u.role) problems.push(`an account has no role (was ${u.old_role})`);
+        const key = `${u.old_role} -> ${u.role} [${u.teams}] ${u.status}`;
+        tally.set(key, (tally.get(key) ?? 0) + u.n);
+      }
+      console.log("Accounts (old role -> role [teams] status: count):");
+      for (const [k, n] of [...tally].sort()) console.log(`  ${k}: ${n}`);
+    } else {
+      const { rows: users } = await client.query(
+        "select role, status, count(*)::int n from users group by 1, 2 order by 1, 2"
+      );
+      console.log("Accounts (role, status, count):");
+      for (const u of users) console.log(`  ${u.role}\t${u.status}\t${u.n}`);
+    }
   } finally {
     await client.end();
   }

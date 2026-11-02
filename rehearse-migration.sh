@@ -1,12 +1,15 @@
 #!/bin/sh
-# Rehearses this release's migration on a copy of production, before deploying it.
-# Run it on the server (the backup holds real data; don't copy it elsewhere):
+# Rehearses a release's migrations on a copy of production, before deploying it.
+# Run it on the server after CI built the release's images (the backup holds real
+# data; don't copy it elsewhere):
+#   git pull                                        # this script, as of the release
 #   ./backup.sh                                     # a fresh backup
 #   ./rehearse-migration.sh backups/manual/<file>.sql.gz <sha-to-deploy>
 # It restores the backup into a throwaway Postgres container (no ports, removed at
 # the end), migrates it with the new image and the real keys from backend/.env,
-# checks every NRIC/FIN and 2FA secret, rolls back, checks the rollback, and
-# migrates again. Production's database is never touched.
+# checks every NRIC/FIN, 2FA secret and account, rolls back every migration it applied
+# (newest first, with backend/scripts/rollback/), and migrates again.
+# Production's database is never touched.
 
 main() {
   set -eu
@@ -14,6 +17,8 @@ main() {
   DUMP="${1:?usage: ./rehearse-migration.sh <backup.sql.gz> [image-tag]}"
   TAG="${2:-latest}"
   IMAGE="${IMAGE_PREFIX:-ghcr.io/tacopola/dashboard-otcbc}-backend:$TAG"
+  # A broken or missing backup must stop here, not restore an empty database
+  gunzip -t "$DUMP"
   NAME="rehearse-$$"
   URL="postgres://rehearse:rehearse@$NAME-db:5432/rehearse"
 
@@ -37,12 +42,21 @@ main() {
       "$IMAGE" "$@"
   }
 
+  BEFORE="$(docker exec "$NAME-db" psql -tA -U rehearse -d rehearse \
+    -c "select count(*) from drizzle.__drizzle_migrations")"
+
   echo "==> Migrating with $IMAGE"
   run npm run -s db:migrate
   echo "==> Checking"
   run npx tsx scripts/verify-upgrade.ts
-  echo "==> Rolling back"
-  run npx tsx scripts/rollback/0015_auth_hardening.ts
+  # Rollback scripts are named after their migration (0016_... is migration 16)
+  for script in $(run ls scripts/rollback | sort -r); do
+    number="$(echo "$script" | cut -c1-4 | sed 's/^0*//')"
+    if [ "${number:-0}" -ge "$BEFORE" ]; then
+      echo "==> Rolling back ${script%.ts}"
+      run npx tsx "scripts/rollback/$script"
+    fi
+  done
   echo "==> Migrating again after the rollback"
   run npm run -s db:migrate
   run npx tsx scripts/verify-upgrade.ts

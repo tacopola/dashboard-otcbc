@@ -11,7 +11,7 @@ import {
 import { errorMessage } from "@/lib/api";
 import { settingsKey, updateSettings, useSettings, type AppSettings } from "./api";
 
-// Whether admin and HR accounts must use two-factor sign-in
+// Whether users and viewers must use two-factor sign-in
 export function MfaPolicyCard() {
   const queryClient = useQueryClient();
   const settings = useSettings();
@@ -32,7 +32,7 @@ export function MfaPolicyCard() {
       <CardHeader>
         <CardTitle>Two-factor sign-in</CardTitle>
         <CardDescription>
-          IT accounts always use it. When required, admin and HR accounts set it up at their next
+          Tenant admins always use it. When required, users and viewers set it up at their next
           sign-in.
         </CardDescription>
       </CardHeader>
@@ -42,12 +42,12 @@ export function MfaPolicyCard() {
             value={settings.data.mfaPolicy}
             onValueChange={(v) => change(v as AppSettings["mfaPolicy"])}
           >
-            <SelectTrigger className="w-[260px]" aria-label="Two-factor for admin and HR">
+            <SelectTrigger className="w-[260px]" aria-label="Two-factor for users and viewers">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="optional">Optional for admin and HR</SelectItem>
-              <SelectItem value="required">Required for admin and HR</SelectItem>
+              <SelectItem value="optional">Optional for users and viewers</SelectItem>
+              <SelectItem value="required">Required for users and viewers</SelectItem>
             </SelectContent>
           </Select>
         )}

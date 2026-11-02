@@ -1,6 +1,6 @@
-import express from "express";
+import express, { Router } from "express";
 import cookieParser from "cookie-parser";
-import { authenticate } from "./middleware/auth.middleware";
+import { authenticate, publicRoute } from "./middleware/auth.middleware";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware";
 import { sameOriginOnly } from "./middleware/origin.middleware";
 import { requestTransaction } from "./middleware/transaction.middleware";
@@ -17,6 +17,36 @@ import complianceRoutes from "./modules/compliance/compliance.routes";
 import notificationRoutes from "./modules/notifications/notification.routes";
 import auditRoutes from "./modules/audit/audit.routes";
 import settingsRoutes from "./modules/settings/settings.routes";
+import teamRoutes from "./modules/teams/team.routes";
+
+const healthRoutes = Router();
+healthRoutes.get("/", publicRoute("uptime check"), (_req, res) => {
+  res.json({ ok: true });
+});
+
+// Before sign-in. Every route here is marked publicRoute(...)
+export const PUBLIC_MODULES: [string, Router][] = [
+  ["/health", healthRoutes],
+  ["/auth", authRoutes],
+];
+
+// Signed in. Every route here declares requirePermission(...).
+// tests/routes.test.ts fails on any route in either list without one
+export const MODULES: [string, Router][] = [
+  ["/users", userRoutes],
+  ["/teams", teamRoutes],
+  ["/employees", employeeRoutes],
+  ["/certification-types", certificationTypeRoutes],
+  ["/employee-certificates", employeeCertificateRoutes],
+  ["/company-certificates", companyCertificateRoutes],
+  ["/projects", projectRoutes],
+  ["/equipment", equipmentRoutes],
+  ["/procurement", procurementRoutes],
+  ["/compliance", complianceRoutes],
+  ["/notifications", notificationRoutes],
+  ["/audit-logs", auditRoutes],
+  ["/settings", settingsRoutes],
+];
 
 export function createApp() {
   const app = express();
@@ -35,24 +65,10 @@ export function createApp() {
   const api = express.Router();
   // CSRF check, then one transaction per request (a change and its audit entry together)
   api.use(sameOriginOnly, requestTransaction);
-  api.get("/health", (_req, res) => {
-    res.json({ ok: true });
-  });
-  api.use("/auth", authRoutes);
+  for (const [path, router] of PUBLIC_MODULES) api.use(path, router);
   // Everything below needs a logged-in user
   api.use(authenticate);
-  api.use("/users", userRoutes);
-  api.use("/employees", employeeRoutes);
-  api.use("/certification-types", certificationTypeRoutes);
-  api.use("/employee-certificates", employeeCertificateRoutes);
-  api.use("/company-certificates", companyCertificateRoutes);
-  api.use("/projects", projectRoutes);
-  api.use("/equipment", equipmentRoutes);
-  api.use("/procurement", procurementRoutes);
-  api.use("/compliance", complianceRoutes);
-  api.use("/notifications", notificationRoutes);
-  api.use("/audit-logs", auditRoutes);
-  api.use("/settings", settingsRoutes);
+  for (const [path, router] of MODULES) api.use(path, router);
 
   // The frontend is served by nginx, not here
   app.use("/api", api);

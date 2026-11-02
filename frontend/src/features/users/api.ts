@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { api } from "@/lib/api";
+import { SYSTEM_ROLES } from "@/lib/permissions";
 import type { Role } from "@/features/auth/api";
 
 export interface UserAccount {
@@ -7,6 +8,8 @@ export interface UserAccount {
   name: string;
   email: string;
   role: Role;
+  // Teams only decide who gets reminder emails
+  teamIds: number[];
   // invited = hasn't chosen a password yet; suspended = deactivated
   status: "invited" | "active" | "suspended";
   lastLoginAt: string | null;
@@ -19,6 +22,7 @@ interface NewUserInput {
   name: string;
   email: string;
   role: Role;
+  teamIds: number[];
 }
 
 export const STATUS_LABELS: Record<UserAccount["status"], string> = {
@@ -27,10 +31,14 @@ export const STATUS_LABELS: Record<UserAccount["status"], string> = {
   suspended: "Deactivated",
 };
 
-export const ROLE_LABELS: Record<Role, string> = {
-  admin: "Admin (Administrative)",
-  hr: "HR",
-  it: "IT",
+export const ROLE_LABELS = Object.fromEntries(
+  Object.entries(SYSTEM_ROLES).map(([key, r]) => [key, r.name])
+) as Record<Role, string>;
+
+export const ROLE_HINTS: Record<Role, string> = {
+  tenant_admin: "Everything, plus users, teams, settings and the audit log (IT)",
+  user: "Works with employees, records, equipment and procurement",
+  viewer: "Dashboard totals only, with export",
 };
 
 export const usersKey = ["users"] as const;
@@ -48,7 +56,7 @@ export function resendInvite(id: number) {
   return api<{ inviteSent: boolean }>(`/users/${id}/resend-invite`, { method: "POST" });
 }
 
-export function updateUser(id: number, input: { name: string; email: string; role: Role }) {
+export function updateUser(id: number, input: Partial<NewUserInput>) {
   return api<UserAccount>(`/users/${id}`, { method: "PATCH", body: input });
 }
 

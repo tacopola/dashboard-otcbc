@@ -46,11 +46,13 @@ LEGACY_JWT_SECRET=<the current JWT_SECRET value, copied exactly>
 
 ## 2. Merge and wait for CI
 
-The images must exist for the commit you deploy (`./deploy.sh` checks this).
+CI builds the images only for commits on `main`, so the rehearsal needs the merge first.
+Merging changes nothing on the server: deploys are manual.
 
 ## 3. Rehearse on a copy of production (on the server)
 
 ```sh
+git pull                 # brings rehearse-migration.sh; restarts nothing
 ./backup.sh
 ./rehearse-migration.sh backups/manual/<newest>.sql.gz <sha>
 ```

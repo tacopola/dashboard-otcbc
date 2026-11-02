@@ -1,8 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
-import { DEPARTMENT_ROLES, type Department } from "../lib/departments";
 import { ForbiddenError, UnauthorizedError } from "../lib/errors";
 import type { Permission } from "../lib/permissions";
-import { SESSION_COOKIE, type Actor, type Role, type SessionUser } from "../lib/session";
+import { SESSION_COOKIE, type Actor, type SessionUser } from "../lib/session";
 import * as authService from "../modules/auth/auth.service";
 
 declare global {
@@ -24,6 +23,8 @@ export async function authenticate(req: Request, _res: Response, next: NextFunct
   next();
 }
 
+// Every signed-in route declares one (tests/routes.test.ts checks). The UI only
+// hides what you can't do; this is what enforces it
 export function requirePermission(permission: Permission) {
   return Object.assign(
     (req: Request, _res: Response, next: NextFunction) => {
@@ -35,18 +36,12 @@ export function requirePermission(permission: Permission) {
   );
 }
 
-// Only these roles (use after authenticate)
-export function requireRole(...roles: Role[]) {
-  return (req: Request, _res: Response, next: NextFunction) => {
-    if (!req.user) throw new UnauthorizedError();
-    if (!roles.includes(req.user.role)) throw new ForbiddenError();
-    next();
-  };
-}
-
-// Only roles that can use this department
-export function requireDepartment(department: Department) {
-  return requireRole(...DEPARTMENT_ROLES[department]);
+// Marks a route that needs no permission: signing in, emailed links, your own
+// account, health. The route lint accepts these
+export function publicRoute(reason: string) {
+  return Object.assign((_req: Request, _res: Response, next: NextFunction) => next(), {
+    publicRoute: reason,
+  });
 }
 
 // The logged-in user (use after authenticate)

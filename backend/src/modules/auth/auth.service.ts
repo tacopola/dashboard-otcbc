@@ -15,10 +15,9 @@ import {
   MFA_PENDING_MS,
   newToken,
   permissionsOf,
-  roleKeyOf,
-  type Role,
   type SessionUser,
 } from "../../lib/session";
+import type { RoleKey } from "../../lib/permissions";
 import { decryptSecret, encryptSecret, enrolmentQr, newSecret, verifyCode } from "../../lib/totp";
 import * as auditService from "../audit/audit.service";
 import * as authEmails from "../notifications/auth-emails";
@@ -51,7 +50,7 @@ const UNREADABLE_2FA =
   "Your two-factor setup can no longer be read. Ask IT to reset your two-factor sign-in.";
 
 // The web app hides what you can't do with permissions (cosmetic; the API checks)
-export const publicUser = (u: { id: number; name: string; email: string; role: Role }) => ({
+export const publicUser = (u: { id: number; name: string; email: string; role: RoleKey }) => ({
   id: u.id,
   name: u.name,
   email: u.email,
@@ -68,11 +67,8 @@ const actorOf = (user: UserRow, ctx: RequestContext) => ({
 const link = (path: string) => `${env.APP_URL.replace(/\/$/, "")}${path}`;
 
 // Tenant admins (IT) always need MFA; everyone else when the setting requires it
-async function mfaRequired(user: { role: Role }) {
-  return (
-    roleKeyOf(user.role) === "tenant_admin" ||
-    (await settingsRepository.get()).mfaPolicy === "required"
-  );
+async function mfaRequired(user: { role: RoleKey }) {
+  return user.role === "tenant_admin" || (await settingsRepository.get()).mfaPolicy === "required";
 }
 
 function readSecret(user: UserRow): string | null {

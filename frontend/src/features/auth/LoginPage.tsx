@@ -1,5 +1,5 @@
 import { Navigate } from "react-router";
-import { homeFor, useCurrentUser } from "./api";
+import { useCurrentUser } from "./api";
 import { LoginForm } from "./components/LoginForm";
 
 // Brand panel + form panel, shared by sign-in and the emailed-link pages
@@ -63,7 +63,7 @@ export function AuthLayout({ children }: { children: React.ReactNode }) {
 export function LoginPage() {
   const { data: user, isPending } = useCurrentUser();
   if (isPending) return null;
-  if (user) return <Navigate to={homeFor(user)} replace />;
+  if (user) return <Navigate to="/" replace />;
   return (
     <AuthLayout>
       <LoginForm />
