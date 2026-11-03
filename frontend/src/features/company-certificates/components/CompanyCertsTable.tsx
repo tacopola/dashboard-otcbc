@@ -26,6 +26,7 @@ import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells
 import { downloadReport, sheet, yesNo } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
 import { useAction } from "@/lib/useAction";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import type { CertType } from "@/features/certification-types/api";
 import {
   createCompanyCertificate,
@@ -45,6 +46,7 @@ export function CompanyCertsTable({
   certTypes: CertType[];
 }) {
   const { run, isPending, error } = useAction("companyCertificates");
+  const confirm = useConfirm();
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<string>("all");
   const [renewingId, setRenewingId] = useState<number | null>(null);
@@ -107,14 +109,15 @@ export function CompanyCertsTable({
     );
   }
 
-  function handleDelete(id: number) {
-    if (
-      !window.confirm(
-        "Delete this company certificate? If it was a renewal, the certificate it replaced becomes current again."
-      )
-    )
-      return;
-    run(() => deleteCompanyCertificate(id));
+  async function handleDelete(r: CompanyCertificate) {
+    const ok = await confirm({
+      title: `Delete ${r.certification?.name ?? "this company certificate"}?`,
+      description:
+        "The record and its file are removed. If it was a renewal, the certificate it replaced becomes current again.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (ok) run(() => deleteCompanyCertificate(r.id));
   }
 
   return (
@@ -303,7 +306,7 @@ export function CompanyCertsTable({
                           size="sm"
                           variant="soft-destructive"
                           disabled={isPending}
-                          onClick={() => handleDelete(r.id)}
+                          onClick={() => handleDelete(r)}
                         >
                           Delete
                         </Button>

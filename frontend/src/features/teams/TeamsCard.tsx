@@ -3,12 +3,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useAction } from "@/lib/useAction";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { createTeam, deleteTeam, renameTeam, useTeams } from "./api";
 
 // Teams route reminders. Members are chosen on the user accounts page
 export function TeamsCard() {
   const teams = useTeams();
   const { run, isPending, error } = useAction("teams");
+  const confirm = useConfirm();
   const [name, setName] = useState("");
   const [editing, setEditing] = useState<{ id: number; name: string } | null>(null);
 
@@ -68,14 +70,15 @@ export function TeamsCard() {
                     size="sm"
                     variant="soft-destructive"
                     disabled={isPending}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          `Delete the team ${t.name}? Its reminders go to everyone until you pick another team.`
-                        )
-                      ) {
-                        run(() => deleteTeam(t.id));
-                      }
+                    onClick={async () => {
+                      const ok = await confirm({
+                        title: `Delete the team ${t.name}?`,
+                        description:
+                          "Its members stay. Reminders that went to this team go to everyone until you pick another team.",
+                        confirmLabel: "Delete team",
+                        destructive: true,
+                      });
+                      if (ok) run(() => deleteTeam(t.id));
                     }}
                   >
                     Delete

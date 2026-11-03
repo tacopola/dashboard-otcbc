@@ -27,6 +27,7 @@ import { statusLabel } from "@/components/shared/StatusBadge";
 import { downloadReport, sheet } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
 import { useAction } from "@/lib/useAction";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { useRefresh } from "@/lib/useRefresh";
 import {
   createEmployee,
@@ -55,6 +56,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
   const [importOpen, setImportOpen] = useState(false);
   // Deleting an employee also deletes their certificates and affects site counts
   const { run, isPending, error } = useAction("employees");
+  const confirm = useConfirm();
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
@@ -119,10 +121,15 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
     );
   }
 
-  function handleDelete(id: number) {
-    if (!window.confirm("Delete this employee? This also removes their certification records."))
-      return;
-    run(() => deleteEmployee(id));
+  async function handleDelete(emp: Employee) {
+    const ok = await confirm({
+      title: `Delete ${emp.name}?`,
+      description:
+        "This also deletes their certificate records, work pass and passport details. It can't be undone.",
+      confirmLabel: "Delete employee",
+      destructive: true,
+    });
+    if (ok) run(() => deleteEmployee(emp.id));
   }
 
   return (
@@ -295,7 +302,7 @@ export function EmployeesTable({ employees }: { employees: Employee[] }) {
                       size="sm"
                       variant="soft-destructive"
                       disabled={isPending}
-                      onClick={() => handleDelete(emp.id)}
+                      onClick={() => handleDelete(emp)}
                     >
                       Delete
                     </Button>

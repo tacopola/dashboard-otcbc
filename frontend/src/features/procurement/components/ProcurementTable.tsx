@@ -26,6 +26,7 @@ import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells
 import { downloadReport, sheet, yesNo } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
 import { useAction } from "@/lib/useAction";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import type { Project } from "@/features/projects/api";
 import { ProjectSelect } from "@/features/projects/components/ProjectSelect";
 import {
@@ -108,6 +109,7 @@ export function ProcurementTable({
   projects: Project[];
 }) {
   const { run, isPending, error, setError } = useAction("procurement");
+  const confirm = useConfirm();
   const [form, setForm] = useState(() => emptyForm(category));
   const [editingId, setEditingId] = useState<number | null>(null);
   const [search, setSearch] = useState("");
@@ -423,9 +425,15 @@ export function ProcurementTable({
                       size="sm"
                       variant="soft-destructive"
                       disabled={isPending}
-                      onClick={() => {
-                        if (window.confirm(`Delete "${i.description}"?`))
-                          run(() => deleteProcurementItem(i.id));
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: `Delete "${i.description}"?`,
+                          description:
+                            "The purchase is removed from the register. It can't be undone.",
+                          confirmLabel: "Delete",
+                          destructive: true,
+                        });
+                        if (ok) run(() => deleteProcurementItem(i.id));
                       }}
                     >
                       Delete

@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useAction } from "@/lib/useAction";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { useRefresh } from "@/lib/useRefresh";
 import type { CertType } from "@/features/certification-types/api";
 import type { Employee } from "@/features/employees/api";
@@ -68,6 +69,7 @@ export function EmployeeCertsTable({
   const refresh = useRefresh();
   const [importOpen, setImportOpen] = useState(false);
   const { run, isPending, error } = useAction("employeeCertificates");
+  const confirm = useConfirm();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [expandedId, setExpandedId] = useState<number | null>(null);
@@ -191,14 +193,15 @@ export function EmployeeCertsTable({
     );
   }
 
-  function handleDeleteRecord(id: number) {
-    if (
-      !window.confirm(
-        "Delete this certification record? If it was a renewal, the certificate it replaced becomes current again."
-      )
-    )
-      return;
-    run(() => deleteEmployeeCertificate(id));
+  async function handleDeleteRecord(r: EmployeeCertificate) {
+    const ok = await confirm({
+      title: `Delete ${r.certification?.name ?? "this certificate"}?`,
+      description:
+        "The record and its file are removed. If it was a renewal, the certificate it replaced becomes current again.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (ok) run(() => deleteEmployeeCertificate(r.id));
   }
 
   return (
@@ -510,7 +513,7 @@ export function EmployeeCertsTable({
                                           disabled={isPending}
                                           onClick={(e) => {
                                             e.stopPropagation();
-                                            handleDeleteRecord(r.id);
+                                            handleDeleteRecord(r);
                                           }}
                                         >
                                           Delete

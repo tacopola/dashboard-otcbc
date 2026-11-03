@@ -57,6 +57,11 @@ describe.skipIf(!ownerUrl)("upgrade from the production schema", async () => {
     await admin.connect();
     await admin.query(`CREATE DATABASE ${dbName}`);
     pool = new pg.Pool({ connectionString: urlFor() });
+    // afterAll drops this database WITH (FORCE), which ends any connection still
+    // closing with 57P01. Expected; anything else is still an error
+    pool.on("error", (err) => {
+      if ((err as { code?: string }).code !== "57P01") throw err;
+    });
     db = drizzle(pool, { schema });
 
     // Only the migrations production has
