@@ -79,7 +79,7 @@ export function EmployeeProfilePage() {
               ? e.projects.map((p) => <div key={p.id}>{`${p.code} — ${p.name}`}</div>)
               : "Not on a site"}
           </Field>
-          <Field label="Certificates">{certs.length}</Field>
+          <Field label="Certificates">{certs.filter((c) => !c.replacedById).length}</Field>
         </CardContent>
       </Card>
 
@@ -120,7 +120,9 @@ export function EmployeeProfilePage() {
       <Card>
         <CardHeader>
           <CardTitle>Certificates</CardTitle>
-          <CardDescription>Newest expiry first, including expired records.</CardDescription>
+          <CardDescription>
+            Newest expiry first, including expired records and renewed ones (history).
+          </CardDescription>
         </CardHeader>
         <CardContent className="p-0">
           <Table>
@@ -141,7 +143,7 @@ export function EmployeeProfilePage() {
                 </TableRow>
               )}
               {certs.map((c) => (
-                <TableRow key={c.id}>
+                <TableRow key={c.id} className={c.replacedById ? "opacity-60" : undefined}>
                   <TableCell className="font-medium text-foreground">
                     {c.certification?.name}
                     {c.fileUrl && (
@@ -162,7 +164,11 @@ export function EmployeeProfilePage() {
                     {c.expiryDate}
                   </TableCell>
                   <TableCell>
-                    <StatusBadge status={c.status} />
+                    {c.replacedById ? (
+                      <span className="text-xs font-medium text-muted-foreground">Renewed</span>
+                    ) : (
+                      <StatusBadge status={c.status} />
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

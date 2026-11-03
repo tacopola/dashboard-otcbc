@@ -1,6 +1,7 @@
-import { useMemo, useState } from "react";
+import { Fragment, useMemo, useState } from "react";
 import { StatusBadge, statusLabel } from "@/components/shared/StatusBadge";
 import { ComplianceBar } from "@/components/shared/ComplianceBar";
+import { RenewCertificateForm } from "@/components/shared/RenewCertificateForm";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,6 +31,7 @@ import {
   createCompanyCertificate,
   deleteCompanyCertificate,
   companyCertificateFileUrl,
+  renewCompanyCertificate,
   type CompanyCertificate,
 } from "../api";
 
@@ -45,6 +47,9 @@ export function CompanyCertsTable({
   const { run, isPending, error } = useAction("companyCertificates");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<string>("all");
+  const [renewingId, setRenewingId] = useState<number | null>(null);
+  // Renewed certificates are history: shown only with the "Renewed" filter
+  const current = useMemo(() => records.filter((r) => !r.replacedById), [records]);
   const [form, setForm] = useState({
     certificationId: "",
     issueDate: "",
@@ -54,17 +59,18 @@ export function CompanyCertsTable({
 
   const counts = useMemo(
     () => ({
-      valid: records.filter((r) => r.status === "valid").length,
-      expiringSoon: records.filter((r) => r.status === "expiring_soon").length,
-      expired: records.filter((r) => r.status === "expired").length,
+      valid: current.filter((r) => r.status === "valid").length,
+      expiringSoon: current.filter((r) => r.status === "expiring_soon").length,
+      expired: current.filter((r) => r.status === "expired").length,
     }),
-    [records]
+    [current]
   );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return records
-      .filter((r) => filter === "all" || r.status === filter)
+      .filter((r) => (filter === "renewed" ? r.replacedById : !r.replacedById))
+      .filter((r) => filter === "all" || filter === "renewed" || r.status === filter)
       .filter((r) => !q || (r.certification?.name ?? "").toLowerCase().includes(q));
   }, [records, filter, search]);
 
@@ -77,7 +83,7 @@ export function CompanyCertsTable({
         { header: "Certification", value: (r) => r.certification?.name, width: 28 },
         { header: "Issued", value: (r) => r.issueDate },
         { header: "Expires", value: (r) => r.expiryDate },
-        { header: "Status", value: (r) => statusLabel(r.status) },
+        { header: "Status", value: (r) => (r.replacedById ? "Renewed" : statusLabel(r.status)) },
         { header: "File attached", value: (r) => yesNo(r.fileUrl) },
       ]),
     ]);
@@ -102,7 +108,12 @@ export function CompanyCertsTable({
   }
 
   function handleDelete(id: number) {
-    if (!window.confirm("Delete this company certificate?")) return;
+    if (
+      !window.confirm(
+        "Delete this company certificate? If it was a renewal, the certificate it replaced becomes current again."
+      )
+    )
+      return;
     run(() => deleteCompanyCertificate(id));
   }
 
@@ -112,7 +123,7 @@ export function CompanyCertsTable({
         <CardHeader>
           <CardTitle>Overall compliance</CardTitle>
           <CardDescription>
-            {records.length} company certificate{records.length === 1 ? "" : "s"} tracked.
+            {current.length} company certificate{current.length === 1 ? "" : "s"} tracked.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -145,6 +156,7 @@ export function CompanyCertsTable({
                 <SelectItem value="valid">Valid</SelectItem>
                 <SelectItem value="expiring_soon">Expiring soon</SelectItem>
                 <SelectItem value="expired">Expired</SelectItem>
+                <SelectItem value="renewed">Renewed (history)</SelectItem>
               </SelectContent>
             </Select>
             <DownloadButton
@@ -242,48 +254,81 @@ export function CompanyCertsTable({
                 </TableRow>
               )}
               {filtered.map((r) => (
-                <TableRow key={r.id}>
-                  <SelectRowCell
-                    selection={selection}
-                    rowKey={r.id}
-                    label={r.certification?.name ?? "certificate"}
-                    className="border-l-4 border-l-transparent"
-                  />
-                  <TableCell className="font-medium text-foreground">
-                    {r.certification?.name}
-                    {r.fileUrl && (
-                      <a
-                        href={companyCertificateFileUrl(r.id)}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="ml-2 text-xs font-medium text-primary hover:underline"
-                      >
-                        View file
-                      </a>
-                    )}
-                  </TableCell>
-                  <TableCell className="tabular-nums text-muted-foreground">
-                    {r.issueDate}
-                  </TableCell>
-                  <TableCell className="tabular-nums text-muted-foreground">
-                    {r.expiryDate}
-                  </TableCell>
-                  <TableCell>
-                    <StatusBadge status={r.status} />
-                  </TableCell>
-                  {canEdit && (
-                    <TableCell className="text-right">
-                      <Button
-                        size="sm"
-                        variant="soft-destructive"
-                        disabled={isPending}
-                        onClick={() => handleDelete(r.id)}
-                      >
-                        Delete
-                      </Button>
+                <Fragment key={r.id}>
+                  <TableRow className={r.replacedById ? "opacity-60" : undefined}>
+                    <SelectRowCell
+                      selection={selection}
+                      rowKey={r.id}
+                      label={r.certification?.name ?? "certificate"}
+                      className="border-l-4 border-l-transparent"
+                    />
+                    <TableCell className="font-medium text-foreground">
+                      {r.certification?.name}
+                      {r.fileUrl && (
+                        <a
+                          href={companyCertificateFileUrl(r.id)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="ml-2 text-xs font-medium text-primary hover:underline"
+                        >
+                          View file
+                        </a>
+                      )}
                     </TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">
+                      {r.issueDate}
+                    </TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">
+                      {r.expiryDate}
+                    </TableCell>
+                    <TableCell>
+                      {r.replacedById ? (
+                        <span className="text-xs font-medium text-muted-foreground">Renewed</span>
+                      ) : (
+                        <StatusBadge status={r.status} />
+                      )}
+                    </TableCell>
+                    {canEdit && (
+                      <TableCell className="space-x-2 text-right">
+                        {!r.replacedById && (
+                          <Button
+                            size="sm"
+                            variant="soft"
+                            onClick={() => setRenewingId(renewingId === r.id ? null : r.id)}
+                          >
+                            Renew
+                          </Button>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="soft-destructive"
+                          disabled={isPending}
+                          onClick={() => handleDelete(r.id)}
+                        >
+                          Delete
+                        </Button>
+                      </TableCell>
+                    )}
+                  </TableRow>
+                  {renewingId === r.id && (
+                    <TableRow>
+                      <TableCell />
+                      <TableCell colSpan={canEdit ? 5 : 4}>
+                        <RenewCertificateForm
+                          issuedAfter={r.issueDate}
+                          disabled={isPending}
+                          onCancel={() => setRenewingId(null)}
+                          onRenew={(data) =>
+                            run(
+                              () => renewCompanyCertificate(r.id, data),
+                              () => setRenewingId(null)
+                            )
+                          }
+                        />
+                      </TableCell>
+                    </TableRow>
                   )}
-                </TableRow>
+                </Fragment>
               ))}
             </TableBody>
           </Table>

@@ -1,5 +1,5 @@
 import { computeExpiryDate, computeStatus } from "../../lib/cert-expiry";
-import { BadRequestError, NotFoundError } from "../../lib/errors";
+import { BadRequestError, ConflictError, NotFoundError } from "../../lib/errors";
 import { rowErrors, sheetRow } from "../../lib/import";
 import type { Actor } from "../../lib/session";
 import { readUploadedFile, saveUploadedFile, type UploadedFile } from "../../lib/uploads";
@@ -12,6 +12,7 @@ import * as employeeCertificateRepository from "./employee-certificate.repositor
 import type {
   CreateEmployeeCertificateInput,
   ImportEmployeeCertificateRow,
+  RenewCertificateInput,
 } from "./employee-certificate.schema";
 
 export async function list(filter: { employeeType?: EmployeeType; employeeId?: number }) {
@@ -45,6 +46,50 @@ export async function create(
     entityType: "employee_certificate",
     entityId: record.id,
     summary: `Added certificate for ${employee.name} (expires ${expiryDate})`,
+  });
+  return record;
+}
+
+// A renewal is a new record for the same employee and type. The old one stays as
+// history (replaced_by_id) and drops out of Renewals, the Overview and reminders
+export async function renew(
+  actor: Actor,
+  id: number,
+  input: RenewCertificateInput,
+  file?: UploadedFile
+) {
+  const existing = await employeeCertificateRepository.findByIdForUpdate(id);
+  if (!existing) throw new NotFoundError("Certification record not found");
+  if (existing.replacedById) throw new ConflictError("This certificate has already been renewed");
+  if (input.issueDate <= existing.issueDate) {
+    throw new BadRequestError(
+      `The renewal must be issued after the current certificate (issued ${existing.issueDate})`
+    );
+  }
+  const employee = (await employeeRepository.findById(existing.employeeId))!;
+  const customValidityMonths = input.customValidityMonths ?? existing.customValidityMonths;
+  const certType = await certificationTypeService.resolveForRecord(
+    existing.certificationId,
+    customValidityMonths
+  );
+  const expiryDate = computeExpiryDate(input.issueDate, certType.validityMonths);
+  const fileUrl = await saveUploadedFile(file, [employee.name, certType.name]);
+
+  const record = await employeeCertificateRepository.create({
+    employeeId: existing.employeeId,
+    certificationId: existing.certificationId,
+    issueDate: input.issueDate,
+    customValidityMonths,
+    expiryDate,
+    fileUrl,
+    status: computeStatus(expiryDate),
+  });
+  await employeeCertificateRepository.setReplacedBy(id, record.id);
+  await auditService.record(actor, {
+    action: "employee_certificate.renew",
+    entityType: "employee_certificate",
+    entityId: record.id,
+    summary: `Renewed ${certType.name} for ${employee.name}: expiry ${existing.expiryDate} → ${expiryDate}`,
   });
   return record;
 }

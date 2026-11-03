@@ -37,7 +37,8 @@ const AFFECTS = {
   // Deleting a type also deletes its records
   certTypes: ["employeeCertificates", "companyCertificates", "compliance"],
   companyCertificates: ["compliance"],
-  employeeCertificates: ["compliance"],
+  // Sites count workers with an expired certificate
+  employeeCertificates: ["compliance", "projects"],
   // Certificate lists show names, sites count headcount and non-compliant workers
   employees: ["employeeCertificates", "projects", "compliance"],
   // Sites count their equipment

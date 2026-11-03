@@ -28,3 +28,17 @@ export async function remove(id: number): Promise<boolean> {
     .returning({ id: companyCertificates.id });
   return rows.length > 0;
 }
+
+// Locks the row, so two renewals of the same certificate can't both go through
+export async function findByIdForUpdate(id: number) {
+  const [row] = await db
+    .select()
+    .from(companyCertificates)
+    .where(eq(companyCertificates.id, id))
+    .for("update");
+  return row;
+}
+
+export async function setReplacedBy(id: number, replacedById: number) {
+  await db.update(companyCertificates).set({ replacedById }).where(eq(companyCertificates.id, id));
+}

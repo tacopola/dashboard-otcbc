@@ -17,6 +17,13 @@ router.post(
   singleFileUpload,
   companyCertificateController.create
 );
+// A new record for the same type; the old one becomes history
+router.post(
+  "/:id/renew",
+  requirePermission("records.write"),
+  singleFileUpload,
+  companyCertificateController.renew
+);
 router.delete("/:id", requirePermission("records.write"), companyCertificateController.remove);
 
 export default router;

@@ -4,6 +4,7 @@ import { idParamsSchema } from "../../lib/validation";
 import { actorFrom } from "../../middleware/auth.middleware";
 import {
   createEmployeeCertificateSchema,
+  renewCertificateSchema,
   importEmployeeCertificateSchema,
   listEmployeeCertificatesQuerySchema,
 } from "./employee-certificate.schema";
@@ -23,6 +24,13 @@ export async function create(req: Request, res: Response) {
 export async function importMany(req: Request, res: Response) {
   const { rows } = importBodySchema(importEmployeeCertificateSchema).parse(req.body);
   res.status(201).json(await employeeCertificateService.importMany(actorFrom(req), rows));
+}
+
+export async function renew(req: Request, res: Response) {
+  const { id } = idParamsSchema.parse(req.params);
+  const input = renewCertificateSchema.parse(req.body);
+  const file = req.file && { originalName: req.file.originalname, buffer: req.file.buffer };
+  res.status(201).json(await employeeCertificateService.renew(actorFrom(req), id, input, file));
 }
 
 export async function remove(req: Request, res: Response) {

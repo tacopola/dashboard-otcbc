@@ -220,6 +220,8 @@ describe.skipIf(!ownerUrl)("upgrade from the production schema", async () => {
   it("rolls back to the production schema and data, and upgrades again", async () => {
     const { rollback } = await import("../scripts/rollback/0015_auth_hardening");
     const { rollback: rollbackRoles } = await import("../scripts/rollback/0016_roles_and_teams");
+    const { rollback: rollbackRenewals } =
+      await import("../scripts/rollback/0017_certificate_renewals");
     const { decryptLegacyTotp } = await import("../src/lib/crypto");
     // Someone signed in (Argon2id hash) and someone was invited after the upgrade
     await pool.query(
@@ -233,6 +235,7 @@ describe.skipIf(!ownerUrl)("upgrade from the production schema", async () => {
     const client = await pool.connect();
     try {
       // Newest first
+      expect(await rollbackRenewals(client)).toEqual({ renewedBefore: 0 });
       expect(await rollbackRoles(client)).toEqual({ deactivated: ["new@prod.test"] });
       const { rows: roles } = await client.query(`select email, role from users order by id`);
       expect(roles.map((r) => [r.email, r.role])).toEqual([

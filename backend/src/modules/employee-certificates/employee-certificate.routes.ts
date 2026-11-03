@@ -22,6 +22,13 @@ router.post(
   requirePermission("records.write"),
   employeeCertificateController.importMany
 );
+// A new record for the same employee and type; the old one becomes history
+router.post(
+  "/:id/renew",
+  requirePermission("records.write"),
+  singleFileUpload,
+  employeeCertificateController.renew
+);
 router.delete("/:id", requirePermission("records.write"), employeeCertificateController.remove);
 
 export default router;

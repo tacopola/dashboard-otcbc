@@ -1,4 +1,4 @@
-import { count, eq, isNotNull, sql } from "drizzle-orm";
+import { count, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "../../db";
 import {
   certifications,
@@ -20,18 +20,22 @@ const employeeProjectNames = sql<string | null>`(
 // The tables are small, so the service does the filtering
 
 export function employeeCertificates() {
-  return db
-    .select({
-      id: employeeCertifications.id,
-      expiryDate: employeeCertifications.expiryDate,
-      title: certifications.name,
-      holder: employees.name,
-      employeeType: employees.employeeType,
-      projectName: employeeProjectNames,
-    })
-    .from(employeeCertifications)
-    .innerJoin(employees, eq(employeeCertifications.employeeId, employees.id))
-    .innerJoin(certifications, eq(employeeCertifications.certificationId, certifications.id));
+  return (
+    db
+      .select({
+        id: employeeCertifications.id,
+        expiryDate: employeeCertifications.expiryDate,
+        title: certifications.name,
+        holder: employees.name,
+        employeeType: employees.employeeType,
+        projectName: employeeProjectNames,
+      })
+      .from(employeeCertifications)
+      .innerJoin(employees, eq(employeeCertifications.employeeId, employees.id))
+      .innerJoin(certifications, eq(employeeCertifications.certificationId, certifications.id))
+      // Renewed ones are history
+      .where(isNull(employeeCertifications.replacedById))
+  );
 }
 
 export function companyCertificatesWithType() {
@@ -42,7 +46,8 @@ export function companyCertificatesWithType() {
       title: certifications.name,
     })
     .from(companyCertificates)
-    .innerJoin(certifications, eq(companyCertificates.certificationId, certifications.id));
+    .innerJoin(certifications, eq(companyCertificates.certificationId, certifications.id))
+    .where(isNull(companyCertificates.replacedById));
 }
 
 export function equipmentInspections() {

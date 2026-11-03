@@ -9,3 +9,12 @@ export const createCompanyCertificateSchema = z.object({
 });
 
 export type CreateCompanyCertificateInput = z.infer<typeof createCompanyCertificateSchema>;
+
+// Renewal: the new issue date (and file). Type and holder stay the same.
+// Blank validity keeps the old record's custom validity, if it had one
+export const renewCertificateSchema = z.object({
+  issueDate: isoDate,
+  customValidityMonths: optionalPositiveInt,
+});
+
+export type RenewCertificateInput = z.infer<typeof renewCertificateSchema>;

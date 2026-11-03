@@ -11,6 +11,8 @@ export interface EmployeeCertificate {
   fileUrl: string | null;
   status: CertStatus;
   certification: { id: number; name: string } | null;
+  // Set once renewed: the record that replaced this one (kept as history)
+  replacedById: number | null;
 }
 
 export const employeeCertificatesKey = ["employee-certificates"] as const;
@@ -34,6 +36,14 @@ export function useEmployeeCertificatesFor(employeeId: number) {
 // Multipart form, can include a file
 export function createEmployeeCertificate(data: FormData) {
   return api<EmployeeCertificate>("/employee-certificates", { method: "POST", body: data });
+}
+
+// A new record with the new issue date (and file); this one becomes history
+export function renewEmployeeCertificate(id: number, data: FormData) {
+  return api<EmployeeCertificate>(`/employee-certificates/${id}/renew`, {
+    method: "POST",
+    body: data,
+  });
 }
 
 export function deleteEmployeeCertificate(id: number) {
