@@ -35,6 +35,11 @@ export async function api<T = void>(
 }
 
 // Message to show for a failed request
+// For validation errors, the field messages ("Enter a valid NRIC/FIN, e.g. S1234567D")
+// instead of the generic "Invalid input"
 export function errorMessage(err: unknown): string {
+  if (err instanceof ApiError && err.details.length) {
+    return [...new Set(err.details.map((d) => d.message))].join(". ");
+  }
   return err instanceof Error ? err.message : "Something went wrong";
 }

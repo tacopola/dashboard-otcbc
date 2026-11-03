@@ -123,6 +123,7 @@ export function RecordWorkPassForm({ employees }: { employees: Employee[] }) {
               <Input
                 id="wp-nric"
                 className="w-[130px]"
+                placeholder="S1234567D"
                 value={form.nricFin}
                 onChange={(e) => setForm({ ...form, nricFin: e.target.value })}
               />

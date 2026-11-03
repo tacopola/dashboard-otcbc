@@ -237,6 +237,7 @@ export function WorkPassesTable({ employees, title }: { employees: Employee[]; t
                       <Input
                         aria-label="NRIC/FIN"
                         className="w-[120px]"
+                        placeholder="S1234567D"
                         value={form.nricFin}
                         onChange={(ev) => setForm({ ...form, nricFin: ev.target.value })}
                       />
