@@ -27,6 +27,7 @@ import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells
 import { downloadReport, sheet } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
 import { useAction } from "@/lib/useAction";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { useRefresh } from "@/lib/useRefresh";
 import type { Project } from "@/features/projects/api";
 import { ProjectSelect } from "@/features/projects/components/ProjectSelect";
@@ -60,6 +61,7 @@ export function EquipmentTable({
   const refresh = useRefresh();
   const [importOpen, setImportOpen] = useState(false);
   const { run, isPending, error, setError } = useAction("equipment");
+  const confirm = useConfirm();
   const [form, setForm] = useState(emptyForm);
   const [file, setFile] = useState<File | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -139,9 +141,15 @@ export function EquipmentTable({
     run(() => (editingId ? updateEquipment(editingId, data) : createEquipment(data)), resetForm);
   }
 
-  function handleDelete(e: Equipment) {
-    if (!window.confirm(`Delete ${e.name}?`)) return;
-    run(() => deleteEquipment(e.id));
+  async function handleDelete(e: Equipment) {
+    const ok = await confirm({
+      title: `Delete ${e.name}?`,
+      description:
+        "Its inspection record and uploaded certificate are removed. It can't be undone.",
+      confirmLabel: "Delete",
+      destructive: true,
+    });
+    if (ok) run(() => deleteEquipment(e.id));
   }
 
   return (

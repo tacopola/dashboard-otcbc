@@ -22,6 +22,7 @@ import {
 import { DownloadButton } from "@/components/shared/DownloadButton";
 import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells";
 import { useAction } from "@/lib/useAction";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { useRowSelection } from "@/lib/useRowSelection";
 import { useSessionUser } from "@/features/auth/api";
 import type { Employee } from "@/features/employees/api";
@@ -61,6 +62,7 @@ export function ProjectsTable({
   const keyOf = (p: Project) => p.id;
   // Deleting a site unassigns its employees and equipment
   const { run, isPending, error, setError } = useAction("projects");
+  const confirm = useConfirm();
   const [form, setForm] = useState<ProjectInput>(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [workersOpenId, setWorkersOpenId] = useState<number | null>(null);
@@ -89,14 +91,15 @@ export function ProjectsTable({
     run(() => (editingId ? updateProject(editingId, form) : createProject(form)), cancelEdit);
   }
 
-  function handleDelete(p: Project) {
-    if (
-      !window.confirm(
-        `Delete project ${p.code}? Its employees and equipment / machines will be unassigned.`
-      )
-    )
-      return;
-    run(() => deleteProject(p.id));
+  async function handleDelete(p: Project) {
+    const ok = await confirm({
+      title: `Delete project ${p.code}?`,
+      description:
+        "Its employees and equipment / machines stay, but are no longer assigned to this site.",
+      confirmLabel: "Delete project",
+      destructive: true,
+    });
+    if (ok) run(() => deleteProject(p.id));
   }
 
   const field = (key: keyof ProjectInput) => ({

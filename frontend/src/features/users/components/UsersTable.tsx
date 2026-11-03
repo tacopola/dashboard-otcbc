@@ -24,6 +24,7 @@ import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells
 import { downloadReport, sheet } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
 import { useAction } from "@/lib/useAction";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { formatDateTime } from "@/lib/format";
 import { useSessionUser, type Role } from "@/features/auth/api";
 import { useTeams, type Team } from "@/features/teams/api";
@@ -105,6 +106,7 @@ function TeamPicker({
 export function UsersTable({ users }: { users: UserAccount[] }) {
   const me = useSessionUser();
   const action = useAction("users");
+  const confirm = useConfirm();
   const { isPending, error } = action;
   const teams = useTeams().data ?? [];
   const teamNames = (ids: number[]) =>
@@ -452,12 +454,14 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
                             size="sm"
                             variant="soft"
                             disabled={isPending}
-                            onClick={() => {
-                              if (
-                                window.confirm(
-                                  `Reset two-factor sign-in for ${u.email}? They are signed out and scan a new QR code at their next sign-in.`
-                                )
-                              ) {
+                            onClick={async () => {
+                              const ok = await confirm({
+                                title: `Reset two-factor sign-in for ${u.name}?`,
+                                description: `${u.email} is signed out everywhere, and sets up an authenticator app again (new QR code) at their next sign-in. Their recovery codes stop working.`,
+                                confirmLabel: "Reset 2FA",
+                                destructive: true,
+                              });
+                              if (ok) {
                                 run(
                                   () => resetUserTwoFactor(u.id),
                                   () => setNotice(`Two-factor sign-in reset for ${u.email}.`)
@@ -483,14 +487,14 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
                             size="sm"
                             variant="soft-destructive"
                             disabled={isPending}
-                            onClick={() => {
-                              if (
-                                window.confirm(
-                                  `Permanently delete ${u.email}? Consider deactivating instead.`
-                                )
-                              ) {
-                                run(() => deleteUser(u.id));
-                              }
+                            onClick={async () => {
+                              const ok = await confirm({
+                                title: `Permanently delete ${u.name}?`,
+                                description: `${u.email} can no longer sign in, and the account is gone for good (the audit log keeps their past actions). To only block access, use Deactivate instead.`,
+                                confirmLabel: "Delete account",
+                                destructive: true,
+                              });
+                              if (ok) run(() => deleteUser(u.id));
                             }}
                           >
                             Delete

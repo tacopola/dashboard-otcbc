@@ -6,6 +6,7 @@ import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { ApiError } from "@/lib/api";
 import { currentUserKey } from "@/features/auth/api";
 import { AppRoutes } from "./routes";
+import { ConfirmProvider } from "@/components/shared/ConfirmDialog";
 import "./index.css";
 
 // A 401 means the session ended, so clear the user and AppLayout goes back to /login
@@ -26,7 +27,9 @@ createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <AppRoutes />
+        <ConfirmProvider>
+          <AppRoutes />
+        </ConfirmProvider>
       </BrowserRouter>
       {/* Only in npm run dev, left out of the production build */}
       {import.meta.env.DEV && <ReactQueryDevtools />}

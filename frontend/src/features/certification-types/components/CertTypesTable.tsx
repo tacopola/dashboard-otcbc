@@ -15,6 +15,7 @@ import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells
 import { downloadReport, sheet } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
 import { useAction } from "@/lib/useAction";
+import { useConfirm } from "@/components/shared/ConfirmDialog";
 import { can, useSessionUser } from "@/features/auth/api";
 import { createCertType, updateCertType, deleteCertType, type CertType } from "../api";
 
@@ -26,6 +27,7 @@ function toInput(f: CertTypeForm) {
 
 export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
   const { run, isPending, error } = useAction("certTypes");
+  const confirm = useConfirm();
   // Only tenant admins (IT) manage the catalog; everyone else reads it
   const canManage = can(useSessionUser(), "compliance_types.manage");
   const [form, setForm] = useState<CertTypeForm>({ name: "", issuingBody: "", validityMonths: "" });
@@ -73,9 +75,15 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
     );
   }
 
-  function handleDelete(id: number) {
-    if (!window.confirm("Delete this certification type?")) return;
-    run(() => deleteCertType(id));
+  async function handleDelete(ct: CertType) {
+    const ok = await confirm({
+      title: `Delete the certification type ${ct.name}?`,
+      description:
+        "Every employee and company certificate of this type is deleted with it. It can't be undone.",
+      confirmLabel: "Delete type and its certificates",
+      destructive: true,
+    });
+    if (ok) run(() => deleteCertType(ct.id));
   }
 
   return (
@@ -193,7 +201,7 @@ export function CertTypesTable({ certTypes }: { certTypes: CertType[] }) {
                         size="sm"
                         variant="soft-destructive"
                         disabled={isPending}
-                        onClick={() => handleDelete(ct.id)}
+                        onClick={() => handleDelete(ct)}
                       >
                         Delete
                       </Button>
