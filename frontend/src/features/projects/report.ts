@@ -34,7 +34,8 @@ export async function downloadProjectReport(projects: Project[], user: CurrentUs
       .join(", ");
   const workers = employees.filter((e) => sitesOf(e));
   const workerById = new Map(workers.map((e) => [e.id, e]));
-  const workerCerts = certificates.filter((c) => workerById.has(c.employeeId));
+  // Current certificates only: renewed ones are history
+  const workerCerts = certificates.filter((c) => workerById.has(c.employeeId) && !c.replacedById);
   const machines = onSite(equipment);
   const purchases = onSite(procurement);
   const project = (row: { projectId: number | null }) => codeOf.get(row.projectId!) ?? "";

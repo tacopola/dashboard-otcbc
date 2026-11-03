@@ -120,6 +120,13 @@
       "when": 1793643618683,
       "tag": "0016_roles_and_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1793697822720,
+      "tag": "0017_certificate_renewals",
+      "breakpoints": true
     }
   ]
 }

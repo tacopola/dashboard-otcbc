@@ -27,3 +27,12 @@ export const listEmployeeCertificatesQuerySchema = z.object({
 });
 
 export type CreateEmployeeCertificateInput = z.infer<typeof createEmployeeCertificateSchema>;
+
+// Renewal: the new issue date (and file). Type and holder stay the same.
+// Blank validity keeps the old record's custom validity, if it had one
+export const renewCertificateSchema = z.object({
+  issueDate: isoDate,
+  customValidityMonths: optionalPositiveInt,
+});
+
+export type RenewCertificateInput = z.infer<typeof renewCertificateSchema>;

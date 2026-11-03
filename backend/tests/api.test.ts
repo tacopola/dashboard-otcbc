@@ -906,6 +906,116 @@ describe.skipIf(!enabled)("API", async () => {
     });
   });
 
+  describe("certificate renewals", () => {
+    const today = new Date().toISOString().slice(0, 10);
+    const renewalsList = async (agent: Agent) =>
+      (
+        (await agent.get("/api/compliance/items").expect(200)).body as {
+          kind: string;
+          id: number;
+        }[]
+      ).map((i) => `${i.kind}:${i.id}`);
+
+    it("a renewal replaces the expired certificate everywhere and keeps it as history", async () => {
+      const { listEmployeeCertificatesForScan } =
+        await import("../src/modules/notifications/notification.repository");
+      const employee = await hr
+        .post("/api/employees")
+        .send({ name: `Renewer ${tag}`, employeeType: "worker" })
+        .expect(201);
+      created.employees.push(employee.body.id);
+      await admin
+        .post(`/api/projects/${projectId}/employees`)
+        .send({ employeeId: employee.body.id })
+        .expect(204);
+      const old = await hr
+        .post("/api/employee-certificates")
+        .field("employeeId", String(employee.body.id))
+        .field("certificationId", String(certTypeId))
+        .field("issueDate", "2020-01-01")
+        .expect(201);
+      expect(old.body.status).toBe("expired");
+      const nonCompliant = async () =>
+        (
+          (await admin.get("/api/projects").expect(200)).body as {
+            id: number;
+            nonCompliantCount: number;
+          }[]
+        ).find((p) => p.id === projectId)!.nonCompliantCount;
+      const before = await nonCompliant();
+      expect(await renewalsList(hr)).toContain(`employee_certificate:${old.body.id}`);
+
+      // The renewal must be newer than the current certificate
+      await hr
+        .post(`/api/employee-certificates/${old.body.id}/renew`)
+        .field("issueDate", "2019-12-31")
+        .expect(400);
+      const renewed = await hr
+        .post(`/api/employee-certificates/${old.body.id}/renew`)
+        .field("issueDate", today)
+        .attach("file", Buffer.from("%PDF-1.4 renewed"), "renewed.pdf")
+        .expect(201);
+      expect(renewed.body).toMatchObject({
+        employeeId: employee.body.id,
+        certificationId: certTypeId,
+        issueDate: today,
+        status: "valid",
+      });
+      // Renewing the old one again is refused
+      await hr
+        .post(`/api/employee-certificates/${old.body.id}/renew`)
+        .field("issueDate", today)
+        .expect(409);
+
+      // Out of Renewals, the site's count and reminders; still in the history
+      expect(await renewalsList(hr)).not.toContain(`employee_certificate:${old.body.id}`);
+      expect(await nonCompliant()).toBe(before - 1);
+      expect((await listEmployeeCertificatesForScan()).map((r) => r.id)).not.toContain(old.body.id);
+      const history = (
+        await hr.get(`/api/employee-certificates?employeeId=${employee.body.id}`).expect(200)
+      ).body as { id: number; replacedById: number | null }[];
+      expect(history.find((r) => r.id === old.body.id)?.replacedById).toBe(renewed.body.id);
+      await hr.get(`/api/employee-certificates/${renewed.body.id}/file`).expect(200);
+
+      // Deleting the renewal makes the old certificate current again
+      await hr.delete(`/api/employee-certificates/${renewed.body.id}`).expect(204);
+      expect(await renewalsList(hr)).toContain(`employee_certificate:${old.body.id}`);
+      expect(await nonCompliant()).toBe(before);
+
+      const log = await itAgent
+        .get("/api/audit-logs")
+        .query({ action: "employee_certificate.renew", q: `Renewer ${tag}` })
+        .expect(200);
+      expect(log.body.total).toBe(1);
+    });
+
+    it("company certificates renew the same way", async () => {
+      const old = await admin
+        .post("/api/company-certificates")
+        .field("certificationId", String(certTypeId))
+        .field("issueDate", "2020-01-01")
+        .expect(201);
+      const renewed = await admin
+        .post(`/api/company-certificates/${old.body.id}/renew`)
+        .field("issueDate", today)
+        .expect(201);
+      expect(renewed.body.status).toBe("valid");
+      await admin
+        .post(`/api/company-certificates/${old.body.id}/renew`)
+        .field("issueDate", today)
+        .expect(409);
+      const items = await renewalsList(admin);
+      expect(items).not.toContain(`company_certificate:${old.body.id}`);
+      const list = (await admin.get("/api/company-certificates").expect(200)).body as {
+        id: number;
+        replacedById: number | null;
+      }[];
+      expect(list.find((r) => r.id === old.body.id)?.replacedById).toBe(renewed.body.id);
+      await admin.delete(`/api/company-certificates/${renewed.body.id}`).expect(204);
+      await admin.delete(`/api/company-certificates/${old.body.id}`).expect(204);
+    });
+  });
+
   describe("compliance views", () => {
     it("Renewals list every kind a user can see", async () => {
       const items = (await hr.get("/api/compliance/items?within=60").expect(200)).body as {

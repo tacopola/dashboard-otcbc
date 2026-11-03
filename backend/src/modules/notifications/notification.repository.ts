@@ -1,4 +1,4 @@
-import { desc, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "../../db";
 import {
   certifications,
@@ -31,16 +31,20 @@ export async function refreshAllStatuses() {
 // What could be due
 
 export function listEmployeeCertificatesForScan() {
-  return db
-    .select({
-      id: employeeCertifications.id,
-      expiryDate: employeeCertifications.expiryDate,
-      holderName: employees.name,
-      name: certifications.name,
-    })
-    .from(employeeCertifications)
-    .innerJoin(employees, eq(employeeCertifications.employeeId, employees.id))
-    .innerJoin(certifications, eq(employeeCertifications.certificationId, certifications.id));
+  return (
+    db
+      .select({
+        id: employeeCertifications.id,
+        expiryDate: employeeCertifications.expiryDate,
+        holderName: employees.name,
+        name: certifications.name,
+      })
+      .from(employeeCertifications)
+      .innerJoin(employees, eq(employeeCertifications.employeeId, employees.id))
+      .innerJoin(certifications, eq(employeeCertifications.certificationId, certifications.id))
+      // Renewed ones are history
+      .where(isNull(employeeCertifications.replacedById))
+  );
 }
 
 export function listCompanyCertificatesForScan() {
@@ -51,7 +55,8 @@ export function listCompanyCertificatesForScan() {
       name: certifications.name,
     })
     .from(companyCertificates)
-    .innerJoin(certifications, eq(companyCertificates.certificationId, certifications.id));
+    .innerJoin(certifications, eq(companyCertificates.certificationId, certifications.id))
+    .where(isNull(companyCertificates.replacedById));
 }
 
 export function listEquipmentForScan() {

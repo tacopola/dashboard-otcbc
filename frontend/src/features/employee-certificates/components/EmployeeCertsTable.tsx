@@ -9,6 +9,7 @@ import { SelectAllHead, SelectRowCell } from "@/components/shared/SelectionCells
 import { downloadReport, sheet, yesNo } from "@/lib/report";
 import { useRowSelection } from "@/lib/useRowSelection";
 import { ComplianceBar } from "@/components/shared/ComplianceBar";
+import { RenewCertificateForm } from "@/components/shared/RenewCertificateForm";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,6 +37,7 @@ import {
   createEmployeeCertificate,
   deleteEmployeeCertificate,
   employeeCertificateFileUrl,
+  renewEmployeeCertificate,
   type EmployeeCertificate,
 } from "../api";
 
@@ -69,6 +71,9 @@ export function EmployeeCertsTable({
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("all");
   const [expandedId, setExpandedId] = useState<number | null>(null);
+  const [renewingId, setRenewingId] = useState<number | null>(null);
+  // Renewed certificates are history: they don't count towards any status
+  const current = useMemo(() => records.filter((r) => !r.replacedById), [records]);
 
   const [employeeId, setEmployeeId] = useState("");
   const [entries, setEntries] = useState<CertEntry[]>([emptyEntry()]);
@@ -84,15 +89,19 @@ export function EmployeeCertsTable({
 
     return employees
       .map((employee) => {
-        const empRecords = byEmployee.get(employee.id) ?? [];
-        const worst: CertStatus | null = empRecords.some((r) => r.status === "expired")
+        // Current ones first, then the renewed (history)
+        const empRecords = [...(byEmployee.get(employee.id) ?? [])].sort(
+          (a, b) => Number(Boolean(a.replacedById)) - Number(Boolean(b.replacedById))
+        );
+        const live = empRecords.filter((r) => !r.replacedById);
+        const worst: CertStatus | null = live.some((r) => r.status === "expired")
           ? "expired"
-          : empRecords.some((r) => r.status === "expiring_soon")
+          : live.some((r) => r.status === "expiring_soon")
             ? "expiring_soon"
-            : empRecords.length > 0
+            : live.length > 0
               ? "valid"
               : null;
-        return { employee, records: empRecords, worst };
+        return { employee, records: empRecords, current: live.length, worst };
       })
       .filter((g) => !q || g.employee.name.toLowerCase().includes(q))
       .filter((g) => statusFilter === "all" || g.worst === statusFilter);
@@ -116,7 +125,10 @@ export function EmployeeCertsTable({
       sheet("Employees", people, [
         { header: "Employee", value: (e) => e.name, width: 24 },
         { header: "Department", value: (e) => e.department },
-        { header: "Certificates", value: (e) => certs.filter((c) => c.employeeId === e.id).length },
+        {
+          header: "Certificates",
+          value: (e) => certs.filter((c) => c.employeeId === e.id && !c.replacedById).length,
+        },
         {
           header: "Overall status",
           value: (e) => {
@@ -131,7 +143,7 @@ export function EmployeeCertsTable({
         { header: "Certification", value: (c) => c.certification?.name, width: 24 },
         { header: "Issued", value: (c) => c.issueDate },
         { header: "Expires", value: (c) => c.expiryDate },
-        { header: "Status", value: (c) => statusLabel(c.status) },
+        { header: "Status", value: (c) => (c.replacedById ? "Renewed" : statusLabel(c.status)) },
         { header: "File attached", value: (c) => yesNo(c.fileUrl) },
       ]),
     ]);
@@ -139,11 +151,11 @@ export function EmployeeCertsTable({
 
   const counts = useMemo(
     () => ({
-      valid: records.filter((r) => r.status === "valid").length,
-      expiringSoon: records.filter((r) => r.status === "expiring_soon").length,
-      expired: records.filter((r) => r.status === "expired").length,
+      valid: current.filter((r) => r.status === "valid").length,
+      expiringSoon: current.filter((r) => r.status === "expiring_soon").length,
+      expired: current.filter((r) => r.status === "expired").length,
     }),
-    [records]
+    [current]
   );
 
   function addEntryRow() {
@@ -180,7 +192,12 @@ export function EmployeeCertsTable({
   }
 
   function handleDeleteRecord(id: number) {
-    if (!window.confirm("Delete this certification record?")) return;
+    if (
+      !window.confirm(
+        "Delete this certification record? If it was a renewal, the certificate it replaced becomes current again."
+      )
+    )
+      return;
     run(() => deleteEmployeeCertificate(id));
   }
 
@@ -413,7 +430,12 @@ export function EmployeeCertsTable({
                       {g.employee.department ?? "—"}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
-                      {g.records.length} certificate{g.records.length === 1 ? "" : "s"}
+                      {g.current} certificate{g.current === 1 ? "" : "s"}
+                      {g.records.length > g.current && (
+                        <span className="ml-1 text-xs">
+                          (+{g.records.length - g.current} renewed)
+                        </span>
+                      )}
                     </TableCell>
                     <TableCell>{g.worst ? <StatusBadge status={g.worst} /> : "—"}</TableCell>
                   </TableRow>
@@ -437,46 +459,83 @@ export function EmployeeCertsTable({
                             </TableHeader>
                             <TableBody>
                               {g.records.map((r) => (
-                                <TableRow key={r.id}>
-                                  <TableCell className="pl-8 font-medium text-foreground">
-                                    {r.certification?.name}
-                                    {r.fileUrl && (
-                                      <a
-                                        href={employeeCertificateFileUrl(r.id)}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        onClick={(e) => e.stopPropagation()}
-                                        className="ml-2 text-xs font-medium text-primary hover:underline"
-                                      >
-                                        View file
-                                      </a>
-                                    )}
-                                  </TableCell>
-                                  <TableCell className="tabular-nums text-muted-foreground">
-                                    {r.issueDate}
-                                  </TableCell>
-                                  <TableCell className="tabular-nums text-muted-foreground">
-                                    {r.expiryDate}
-                                  </TableCell>
-                                  <TableCell>
-                                    <StatusBadge status={r.status} />
-                                  </TableCell>
-                                  {canEdit && (
-                                    <TableCell className="text-right">
-                                      <Button
-                                        size="sm"
-                                        variant="soft-destructive"
-                                        disabled={isPending}
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleDeleteRecord(r.id);
-                                        }}
-                                      >
-                                        Delete
-                                      </Button>
+                                <Fragment key={r.id}>
+                                  <TableRow className={r.replacedById ? "opacity-60" : undefined}>
+                                    <TableCell className="pl-8 font-medium text-foreground">
+                                      {r.certification?.name}
+                                      {r.fileUrl && (
+                                        <a
+                                          href={employeeCertificateFileUrl(r.id)}
+                                          target="_blank"
+                                          rel="noreferrer"
+                                          onClick={(e) => e.stopPropagation()}
+                                          className="ml-2 text-xs font-medium text-primary hover:underline"
+                                        >
+                                          View file
+                                        </a>
+                                      )}
                                     </TableCell>
+                                    <TableCell className="tabular-nums text-muted-foreground">
+                                      {r.issueDate}
+                                    </TableCell>
+                                    <TableCell className="tabular-nums text-muted-foreground">
+                                      {r.expiryDate}
+                                    </TableCell>
+                                    <TableCell>
+                                      {r.replacedById ? (
+                                        <span className="text-xs font-medium text-muted-foreground">
+                                          Renewed
+                                        </span>
+                                      ) : (
+                                        <StatusBadge status={r.status} />
+                                      )}
+                                    </TableCell>
+                                    {canEdit && (
+                                      <TableCell className="space-x-2 text-right">
+                                        {!r.replacedById && (
+                                          <Button
+                                            size="sm"
+                                            variant="soft"
+                                            onClick={(e) => {
+                                              e.stopPropagation();
+                                              setRenewingId(renewingId === r.id ? null : r.id);
+                                            }}
+                                          >
+                                            Renew
+                                          </Button>
+                                        )}
+                                        <Button
+                                          size="sm"
+                                          variant="soft-destructive"
+                                          disabled={isPending}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            handleDeleteRecord(r.id);
+                                          }}
+                                        >
+                                          Delete
+                                        </Button>
+                                      </TableCell>
+                                    )}
+                                  </TableRow>
+                                  {renewingId === r.id && (
+                                    <TableRow>
+                                      <TableCell colSpan={5} className="pl-8">
+                                        <RenewCertificateForm
+                                          issuedAfter={r.issueDate}
+                                          disabled={isPending}
+                                          onCancel={() => setRenewingId(null)}
+                                          onRenew={(data) =>
+                                            run(
+                                              () => renewEmployeeCertificate(r.id, data),
+                                              () => setRenewingId(null)
+                                            )
+                                          }
+                                        />
+                                      </TableCell>
+                                    </TableRow>
                                   )}
-                                </TableRow>
+                                </Fragment>
                               ))}
                             </TableBody>
                           </Table>

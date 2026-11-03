@@ -192,7 +192,12 @@ There is one sign-in page (`/login`). The sidebar shows what the role allows:
 
 Reminders are sent at 30, 14, and 7 days before expiry and on expiry. Equipment, work
 passes and passports are renewed by updating their date; the reminder log is keyed by
-expiry date, so a renewal starts a fresh round of reminders.
+expiry date, so a renewal starts a fresh round of reminders. Employee and company
+certificates are renewed with **Renew**: that adds a new record and marks the old one as
+replaced (`replaced_by_id`). Replaced certificates stay as history (with their file) on the
+employee profile and under the "Renewed" filter, but don't count anywhere: Overview,
+Renewals, site non-compliance and reminders. Deleting a renewal makes the old one current
+again.
 
 ### Security
 
@@ -288,6 +293,7 @@ All responses are JSON. Errors are always `{ "error": string, "details"?: [...] 
 | PATCH/DELETE | `/api/employees/:id` | `employees.write` | delete cascades to certificate records |
 | GET/POST | `/api/employee-certificates` | `records.read` / `.write` | `?employeeType=`; POST is multipart (`file` optional) |
 | DELETE | `/api/employee-certificates/:id` | `records.write` | |
+| POST | `/api/employee-certificates/:id/renew`, `/api/company-certificates/:id/renew` | `records.write` | multipart `issueDate` (after the current one), optional `file`, `customValidityMonths` → the new record; the old one gets `replacedById` |
 | GET | `/api/employee-certificates/:id/file` | `documents.read` | download the uploaded file |
 | GET | `/api/certification-types` | `records.read` | |
 | POST/PATCH/DELETE | `/api/certification-types[/:id]` | `compliance_types.manage` | delete cascades to certificate records |

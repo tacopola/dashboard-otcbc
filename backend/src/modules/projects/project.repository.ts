@@ -24,6 +24,7 @@ export function listWithStats() {
             or exists (
               select 1 from employee_certifications ec
               where ec.employee_id = e.id and ec.expiry_date < current_date
+                and ec.replaced_by_id is null
             )
           )
       )::int`,
