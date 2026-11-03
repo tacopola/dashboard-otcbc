@@ -24,9 +24,11 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
     return res.status(err.statusCode).json({ error: err.message });
   }
 
+  // Messages come from lib/validation-messages.ts, e.g. "Issue date must be a date (YYYY-MM-DD)"
   if (err instanceof ZodError) {
+    const messages = [...new Set(err.issues.map((i) => i.message))];
     return res.status(400).json({
-      error: "Invalid input",
+      error: messages.slice(0, 5).join(". ") + (messages.length > 5 ? ". …" : ""),
       details: err.issues.map((i) => ({ path: i.path.join("."), message: i.message })),
     });
   }

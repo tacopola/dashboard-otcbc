@@ -9,14 +9,11 @@ import {
   type ParsedImport,
 } from "@/lib/spreadsheetImport";
 
-// "rows.3.email" -> "Row 5 (Email): ..."
-function describeApiError(err: unknown, columns: ImportColumn[]): string[] {
+// One line per problem. The server already names the row and field:
+// "Row 5: Issue date must be a date (YYYY-MM-DD)"
+function describeApiError(err: unknown): string[] {
   if (!(err instanceof ApiError) || err.details.length === 0) return [errorMessage(err)];
-  return err.details.slice(0, 15).map((d) => {
-    const [, index, key] = d.path.split(".");
-    const header = columns.find((c) => c.key === key)?.header ?? key;
-    return `Row ${Number(index) + 2}${header ? ` (${header})` : ""}: ${d.message}`;
-  });
+  return err.details.slice(0, 15).map((d) => d.message);
 }
 
 export function ImportButton({ onClick }: { onClick: () => void }) {
@@ -81,7 +78,7 @@ export function ImportPanel({
       reset();
       setNotice(`Imported ${imported} ${name}.`);
     } catch (err) {
-      setErrors(describeApiError(err, columns));
+      setErrors(describeApiError(err));
     } finally {
       setPending(false);
     }
