@@ -1,4 +1,6 @@
 import express, { Router } from "express";
+// Plain-English validation messages for every schema
+import "./lib/validation-messages";
 import cookieParser from "cookie-parser";
 import { authenticate, publicRoute } from "./middleware/auth.middleware";
 import { errorHandler, notFoundHandler } from "./middleware/error.middleware";
