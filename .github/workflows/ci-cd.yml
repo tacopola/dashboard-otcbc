@@ -32,7 +32,8 @@ jobs:
       # Throwaway database just for this run
       DATABASE_URL: postgres://test:test@localhost:5432/test
       TEST_DATABASE_URL: postgres://test:test@localhost:5432/test
-      JWT_SECRET: ci-only-secret
+      # Creates throwaway databases for the upgrade test
+      TEST_OWNER_DATABASE_URL: postgres://test:test@localhost:5432/test
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

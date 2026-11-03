@@ -1,5 +1,4 @@
 import { useMemo, useState } from "react";
-import { KeyRound } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -27,19 +26,22 @@ import { useRowSelection } from "@/lib/useRowSelection";
 import { useAction } from "@/lib/useAction";
 import { formatDateTime } from "@/lib/format";
 import { useSessionUser, type Role } from "@/features/auth/api";
+import { useTeams, type Team } from "@/features/teams/api";
 import {
   createUser,
   deleteUser,
-  generatePassword,
-  resetUserPassword,
+  resendInvite,
   resetUserTwoFactor,
+  ROLE_HINTS,
   ROLE_LABELS,
+  sendPasswordReset,
   setUserActive,
+  STATUS_LABELS,
   updateUser,
   type UserAccount,
 } from "../api";
 
-const emptyForm = { name: "", email: "", role: "hr" as Role, password: "" };
+const emptyForm = { name: "", email: "", role: "user" as Role, teamIds: [] as number[] };
 
 function RoleSelect({
   id,
@@ -59,7 +61,7 @@ function RoleSelect({
       </SelectTrigger>
       <SelectContent>
         {Object.entries(ROLE_LABELS).map(([role, label]) => (
-          <SelectItem key={role} value={role}>
+          <SelectItem key={role} value={role} title={ROLE_HINTS[role as Role]}>
             {label}
           </SelectItem>
         ))}
@@ -68,16 +70,51 @@ function RoleSelect({
   );
 }
 
-// IT manages accounts here: create, edit, deactivate, reset, delete
+// Teams only route reminders, so any role can be in any team
+function TeamPicker({
+  teams,
+  value,
+  onChange,
+}: {
+  teams: Team[];
+  value: number[];
+  onChange: (ids: number[]) => void;
+}) {
+  if (teams.length === 0) {
+    return <span className="text-xs text-muted-foreground">No teams yet</span>;
+  }
+  return (
+    <div className="flex flex-wrap gap-x-4 gap-y-1">
+      {teams.map((t) => (
+        <label key={t.id} className="flex items-center gap-1.5 text-sm">
+          <input
+            type="checkbox"
+            checked={value.includes(t.id)}
+            onChange={(e) =>
+              onChange(e.target.checked ? [...value, t.id] : value.filter((id) => id !== t.id))
+            }
+          />
+          {t.name}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+// Tenant admins manage accounts here: invite, edit, deactivate, reset, delete
 export function UsersTable({ users }: { users: UserAccount[] }) {
   const me = useSessionUser();
   const action = useAction("users");
   const { isPending, error } = action;
+  const teams = useTeams().data ?? [];
+  const teamNames = (ids: number[]) =>
+    teams
+      .filter((t) => ids.includes(t.id))
+      .map((t) => t.name)
+      .join(", ") || "—";
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editForm, setEditForm] = useState(emptyForm);
-  const [resettingId, setResettingId] = useState<number | null>(null);
-  const [newPassword, setNewPassword] = useState("");
   const [search, setSearch] = useState("");
   const [roleFilter, setRoleFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -87,7 +124,7 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
     const q = search.trim().toLowerCase();
     return users
       .filter((u) => roleFilter === "all" || u.role === roleFilter)
-      .filter((u) => statusFilter === "all" || (statusFilter === "active") === u.active)
+      .filter((u) => statusFilter === "all" || u.status === statusFilter)
       .filter((u) => !q || u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q));
   }, [users, search, roleFilter, statusFilter]);
 
@@ -99,11 +136,12 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
       sheet("User accounts", selection.rowsToExport(users, filtered, keyOf), [
         { header: "Name", value: (u) => u.name, width: 24 },
         { header: "Email", value: (u) => u.email, width: 30 },
-        { header: "Role", value: (u) => ROLE_LABELS[u.role], width: 24 },
-        { header: "Status", value: (u) => (u.active ? "Active" : "Deactivated") },
+        { header: "Role", value: (u) => ROLE_LABELS[u.role], width: 16 },
+        { header: "Teams", value: (u) => teamNames(u.teamIds), width: 24 },
+        { header: "Status", value: (u) => STATUS_LABELS[u.status] },
         {
           header: "Two-factor",
-          value: (u) => (u.role !== "it" ? "—" : u.totpEnabled ? "Set up" : "Not set up yet"),
+          value: (u) => (u.totpEnabled ? "Set up" : "Not set up"),
           width: 16,
         },
         {
@@ -123,38 +161,47 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
 
   function handleAdd(e: React.FormEvent) {
     e.preventDefault();
-    const { email, password } = form;
+    const { email } = form;
+    let sent = true;
     run(
-      () => createUser(form),
+      async () => (sent = (await createUser(form)).inviteSent),
       () => {
         setForm(emptyForm);
         setNotice(
-          `Account created for ${email}. Temporary password: ${password} — share it securely.`
+          sent
+            ? `Invite sent to ${email}. The link to choose a password works for 72 hours.`
+            : `Account created for ${email}, but the invite email failed. Use Resend invite.`
         );
       }
     );
   }
 
   function startEdit(u: UserAccount) {
-    setResettingId(null);
     setEditingId(u.id);
-    setEditForm({ name: u.name, email: u.email, role: u.role, password: "" });
+    setEditForm({ name: u.name, email: u.email, role: u.role, teamIds: u.teamIds });
   }
 
-  function startReset(u: UserAccount) {
-    setEditingId(null);
-    setResettingId(u.id);
-    setNewPassword(generatePassword());
+  function emailed(u: UserAccount, what: string, send: () => Promise<boolean>) {
+    let sent = true;
+    run(
+      async () => (sent = await send()),
+      () =>
+        setNotice(
+          sent ? `${what} sent to ${u.email}.` : `The email to ${u.email} failed. Try again.`
+        )
+    );
   }
 
   return (
     <div className="space-y-6">
       <Card>
         <CardHeader>
-          <CardTitle>Provision an account</CardTitle>
+          <CardTitle>Invite someone</CardTitle>
           <CardDescription>
-            Admin accounts use the Administrative department, HR accounts the Human Resource
-            department. IT accounts can only use this portal.
+            They get an email with a link to choose their own password. Tenant admins can do
+            everything, including users and settings, and always use two-factor sign-in. Users work
+            with the records. Viewers see the dashboard totals only. Teams decide who gets reminder
+            emails.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -187,27 +234,15 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="user-password">Temporary password</Label>
-              <div className="flex gap-2">
-                <Input
-                  id="user-password"
-                  required
-                  minLength={8}
-                  className="w-[170px] font-mono"
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                />
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setForm({ ...form, password: generatePassword() })}
-                >
-                  Generate
-                </Button>
-              </div>
+              <span className="text-sm font-medium">Teams</span>
+              <TeamPicker
+                teams={teams}
+                value={form.teamIds}
+                onChange={(teamIds) => setForm({ ...form, teamIds })}
+              />
             </div>
             <Button type="submit" disabled={isPending}>
-              Create account
+              Send invite
             </Button>
           </form>
         </CardContent>
@@ -218,7 +253,7 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
           <div>
             <CardTitle>User accounts</CardTitle>
             <CardDescription>
-              {users.filter((u) => u.active).length} active of {users.length} accounts.
+              {users.filter((u) => u.status === "active").length} active of {users.length} accounts.
             </CardDescription>
           </div>
           <div className="flex items-center gap-3">
@@ -234,9 +269,11 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All roles</SelectItem>
-                <SelectItem value="admin">Admin</SelectItem>
-                <SelectItem value="hr">HR</SelectItem>
-                <SelectItem value="it">IT</SelectItem>
+                {Object.entries(ROLE_LABELS).map(([role, label]) => (
+                  <SelectItem key={role} value={role}>
+                    {label}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
             <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -246,7 +283,8 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
               <SelectContent>
                 <SelectItem value="all">All statuses</SelectItem>
                 <SelectItem value="active">Active</SelectItem>
-                <SelectItem value="inactive">Deactivated</SelectItem>
+                <SelectItem value="invited">Invited</SelectItem>
+                <SelectItem value="suspended">Deactivated</SelectItem>
               </SelectContent>
             </Select>
             <DownloadButton
@@ -269,6 +307,7 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
                 <SelectAllHead selection={selection} />
                 <TableHead>Account</TableHead>
                 <TableHead>Role</TableHead>
+                <TableHead>Teams</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Last sign-in</TableHead>
                 <TableHead className="text-right">Actions</TableHead>
@@ -277,7 +316,7 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
             <TableBody>
               {filtered.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={6} className="py-8 text-center text-muted-foreground">
+                  <TableCell colSpan={7} className="py-8 text-center text-muted-foreground">
                     No accounts match this filter.
                   </TableCell>
                 </TableRow>
@@ -308,6 +347,13 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
                           onChange={(role) => setEditForm({ ...editForm, role })}
                         />
                       </TableCell>
+                      <TableCell>
+                        <TeamPicker
+                          teams={teams}
+                          value={editForm.teamIds}
+                          onChange={(teamIds) => setEditForm({ ...editForm, teamIds })}
+                        />
+                      </TableCell>
                       <TableCell colSpan={2} />
                       <TableCell className="space-x-2 text-right">
                         <Button
@@ -319,7 +365,9 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
                                 updateUser(u.id, {
                                   name: editForm.name,
                                   email: editForm.email,
-                                  role: editForm.role,
+                                  teamIds: editForm.teamIds,
+                                  // Your own role can't change
+                                  ...(isMe ? {} : { role: editForm.role }),
                                 }),
                               () => setEditingId(null)
                             )
@@ -335,7 +383,10 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
                   );
                 }
                 return (
-                  <TableRow key={u.id} className={u.active ? undefined : "opacity-60"}>
+                  <TableRow
+                    key={u.id}
+                    className={u.status === "suspended" ? "opacity-60" : undefined}
+                  >
                     <SelectRowCell selection={selection} rowKey={u.id} label={u.email} />
                     <TableCell>
                       <p className="font-medium text-foreground">
@@ -347,110 +398,105 @@ export function UsersTable({ users }: { users: UserAccount[] }) {
                       <p className="text-xs text-muted-foreground">{u.email}</p>
                     </TableCell>
                     <TableCell className="text-muted-foreground">{ROLE_LABELS[u.role]}</TableCell>
+                    <TableCell className="text-muted-foreground">{teamNames(u.teamIds)}</TableCell>
                     <TableCell>
-                      <Badge variant={u.active ? "success" : "secondary"}>
-                        {u.active ? "Active" : "Deactivated"}
+                      <Badge variant={u.status === "active" ? "success" : "secondary"}>
+                        {STATUS_LABELS[u.status]}
                       </Badge>
-                      {u.role === "it" && (
-                        <p className="mt-1 text-xs text-muted-foreground">
-                          2FA {u.totpEnabled ? "set up" : "not set up yet"}
-                        </p>
-                      )}
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        2FA {u.totpEnabled ? "set up" : "not set up"}
+                      </p>
                     </TableCell>
                     <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">
                       {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : "Never"}
                     </TableCell>
                     <TableCell className="text-right">
-                      {resettingId === u.id ? (
-                        <div className="flex items-center justify-end gap-2">
-                          <KeyRound className="h-4 w-4 text-muted-foreground" />
-                          <Input
-                            aria-label="New password"
-                            className="w-[160px] font-mono"
-                            minLength={8}
-                            value={newPassword}
-                            onChange={(e) => setNewPassword(e.target.value)}
-                          />
+                      <div className="space-x-2">
+                        <Button size="sm" variant="soft" onClick={() => startEdit(u)}>
+                          Edit
+                        </Button>
+                        {u.status === "active" && (
                           <Button
                             size="sm"
+                            variant="soft"
                             disabled={isPending}
                             onClick={() =>
-                              run(
-                                () => resetUserPassword(u.id, newPassword),
-                                () => {
-                                  setResettingId(null);
-                                  setNotice(
-                                    `Password reset for ${u.email}. New password: ${newPassword} — share it securely.`
-                                  );
-                                }
+                              emailed(
+                                u,
+                                "A password reset link",
+                                async () => (await sendPasswordReset(u.id)).sent
                               )
                             }
                           >
-                            Set password
+                            Send reset link
                           </Button>
-                          <Button size="sm" variant="outline" onClick={() => setResettingId(null)}>
-                            Cancel
+                        )}
+                        {u.status === "invited" && (
+                          <Button
+                            size="sm"
+                            variant="soft"
+                            disabled={isPending}
+                            onClick={() =>
+                              emailed(
+                                u,
+                                "A new invite",
+                                async () => (await resendInvite(u.id)).inviteSent
+                              )
+                            }
+                          >
+                            Resend invite
                           </Button>
-                        </div>
-                      ) : (
-                        <div className="space-x-2">
-                          <Button size="sm" variant="soft" onClick={() => startEdit(u)}>
-                            Edit
+                        )}
+                        {u.totpEnabled && (
+                          <Button
+                            size="sm"
+                            variant="soft"
+                            disabled={isPending}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Reset two-factor sign-in for ${u.email}? They are signed out and scan a new QR code at their next sign-in.`
+                                )
+                              ) {
+                                run(
+                                  () => resetUserTwoFactor(u.id),
+                                  () => setNotice(`Two-factor sign-in reset for ${u.email}.`)
+                                );
+                              }
+                            }}
+                          >
+                            Reset 2FA
                           </Button>
-                          <Button size="sm" variant="soft" onClick={() => startReset(u)}>
-                            Reset password
+                        )}
+                        {!isMe && (
+                          <Button
+                            size="sm"
+                            variant={u.status === "suspended" ? "soft" : "soft-destructive"}
+                            disabled={isPending}
+                            onClick={() => run(() => setUserActive(u.id, u.status === "suspended"))}
+                          >
+                            {u.status === "suspended" ? "Reactivate" : "Deactivate"}
                           </Button>
-                          {u.role === "it" && u.totpEnabled && (
-                            <Button
-                              size="sm"
-                              variant="soft"
-                              disabled={isPending}
-                              onClick={() => {
-                                if (
-                                  window.confirm(
-                                    `Reset two-factor sign-in for ${u.email}? They will scan a new QR code at their next sign-in.`
-                                  )
-                                ) {
-                                  run(
-                                    () => resetUserTwoFactor(u.id),
-                                    () => setNotice(`Two-factor sign-in reset for ${u.email}.`)
-                                  );
-                                }
-                              }}
-                            >
-                              Reset 2FA
-                            </Button>
-                          )}
-                          {!isMe && (
-                            <Button
-                              size="sm"
-                              variant={u.active ? "soft-destructive" : "soft"}
-                              disabled={isPending}
-                              onClick={() => run(() => setUserActive(u.id, !u.active))}
-                            >
-                              {u.active ? "Deactivate" : "Reactivate"}
-                            </Button>
-                          )}
-                          {!isMe && (
-                            <Button
-                              size="sm"
-                              variant="soft-destructive"
-                              disabled={isPending}
-                              onClick={() => {
-                                if (
-                                  window.confirm(
-                                    `Permanently delete ${u.email}? Consider deactivating instead.`
-                                  )
-                                ) {
-                                  run(() => deleteUser(u.id));
-                                }
-                              }}
-                            >
-                              Delete
-                            </Button>
-                          )}
-                        </div>
-                      )}
+                        )}
+                        {!isMe && (
+                          <Button
+                            size="sm"
+                            variant="soft-destructive"
+                            disabled={isPending}
+                            onClick={() => {
+                              if (
+                                window.confirm(
+                                  `Permanently delete ${u.email}? Consider deactivating instead.`
+                                )
+                              ) {
+                                run(() => deleteUser(u.id));
+                              }
+                            }}
+                          >
+                            Delete
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 );

@@ -27,7 +27,7 @@ export interface Employee {
   // Can be on several projects
   projects: { id: number; code: string; name: string }[];
   workPassType: WorkPassType | null;
-  // NRIC or FIN
+  // NRIC or FIN, always masked (*****567D). The full value: revealNric
   nricFin: string | null;
   finExpiry: string | null;
   // Shown as work permit no. and expiry
@@ -104,6 +104,11 @@ export function updateWorkPass(id: number, input: WorkPassInput) {
 
 export function updatePassport(id: number, input: PassportInput) {
   return api<Employee>(`/employees/${id}`, { method: "PATCH", body: input });
+}
+
+// The full NRIC/FIN. Every call is written to the audit log
+export function revealNric(id: number) {
+  return api<{ nricFin: string | null }>(`/employees/${id}/nric`);
 }
 
 export function deleteEmployee(id: number) {

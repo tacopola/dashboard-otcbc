@@ -17,6 +17,7 @@ import {
   useEmployeeCertificatesFor,
 } from "@/features/employee-certificates/api";
 import { useEmployee, workPassLabel } from "./api";
+import { NricCell } from "./components/NricCell";
 
 const TYPE_LABELS = { office_staff: "Office staff", worker: "Worker" } as const;
 
@@ -89,7 +90,9 @@ export function EmployeeProfilePage() {
           </CardHeader>
           <CardContent className="grid grid-cols-2 gap-4">
             <Field label="Type">{workPassLabel(e.workPassType)}</Field>
-            <Field label="NRIC/FIN">{e.nricFin ?? "—"}</Field>
+            <Field label="NRIC/FIN">
+              <NricCell employeeId={e.id} masked={e.nricFin} />
+            </Field>
             <Field label="NRIC/FIN expiry">{e.finExpiry ?? "—"}</Field>
             <Field label="Work permit no.">{e.workPassNumber ?? "—"}</Field>
             <Field label="Work permit expiry">{e.workPassExpiry ?? "—"}</Field>

@@ -34,6 +34,7 @@ import {
   type WorkPassInput,
   type WorkPassType,
 } from "../api";
+import { NricCell } from "./NricCell";
 import { RecordWorkPassForm } from "./RecordWorkPassForm";
 
 const NO_PASS = "none";
@@ -155,7 +156,7 @@ export function WorkPassesTable({ employees, title }: { employees: Employee[]; t
           </div>
           <div className="flex items-center gap-3">
             <Input
-              placeholder="Search name, NRIC/FIN, permit no.…"
+              placeholder="Search name, permit no., NRIC/FIN last 4…"
               className="w-[220px]"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
@@ -287,7 +288,7 @@ export function WorkPassesTable({ employees, title }: { employees: Employee[]; t
                       {workPassLabel(e.workPassType)}
                     </TableCell>
                     <TableCell className="tabular-nums text-muted-foreground">
-                      {e.nricFin ?? "—"}
+                      <NricCell employeeId={e.id} masked={e.nricFin} />
                     </TableCell>
                     <TableCell className="tabular-nums text-muted-foreground">
                       {e.finExpiry ?? "—"}

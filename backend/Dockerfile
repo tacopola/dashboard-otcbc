@@ -14,4 +14,5 @@ RUN chmod +x docker-entrypoint.sh
 
 EXPOSE 3000
 ENTRYPOINT ["./docker-entrypoint.sh"]
-CMD ["sh", "-c", "npm run db:migrate && npm start"]
+# Migrations run in the compose "migrate" service, as the table owner
+CMD ["npm", "start"]

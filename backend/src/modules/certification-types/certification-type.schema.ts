@@ -7,7 +7,10 @@ export const createCertificationTypeSchema = z.object({
   validityMonths: z.coerce.number().int().positive(),
 });
 
-export const updateCertificationTypeSchema = createCertificationTypeSchema.partial();
+// An empty update would be a 500 from the database
+export const updateCertificationTypeSchema = createCertificationTypeSchema
+  .partial()
+  .refine((v) => Object.keys(v).length > 0, "Nothing to update");
 
 export type CreateCertificationTypeInput = z.infer<typeof createCertificationTypeSchema>;
 export type UpdateCertificationTypeInput = z.infer<typeof updateCertificationTypeSchema>;

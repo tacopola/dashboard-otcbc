@@ -1,74 +1,50 @@
-import jwt from "jsonwebtoken";
+import crypto from "node:crypto";
 import type { CookieOptions } from "express";
 import { env } from "../config/env";
+import { SYSTEM_ROLES, type Permission, type RoleKey } from "./permissions";
 
-export type Role = "admin" | "hr" | "it";
-
-export const STAFF_ROLES: Role[] = ["admin", "hr"];
+export const permissionsOf = (role: RoleKey): readonly Permission[] =>
+  SYSTEM_ROLES[role].permissions;
 
 export interface SessionUser {
   id: number;
   email: string;
-  role: Role;
+  role: RoleKey;
+  permissions: readonly Permission[];
 }
 
 // Who did an action (for the audit log)
-export interface Actor extends SessionUser {
+export interface Actor {
+  id: number;
+  email: string;
   ip?: string;
 }
 
-export const SESSION_COOKIE = "token";
-const MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+// Signed out after 12 hours without a request, and after 7 days regardless
+export const IDLE_TIMEOUT_MS = 12 * 60 * 60 * 1000;
+export const ABSOLUTE_TIMEOUT_MS = 7 * 24 * 60 * 60 * 1000;
+// Between the password and the MFA code
+export const MFA_PENDING_MS = 5 * 60 * 1000;
+
+// __Host- pins the cookie to this exact host (no Domain, Path=/, Secure).
+// Browsers only accept it over HTTPS, so local http uses the plain name
+export const SESSION_COOKIE = env.COOKIE_SECURE ? "__Host-dashboard_session" : "dashboard_session";
 
 export const sessionCookieOptions: CookieOptions = {
   httpOnly: true,
   secure: env.COOKIE_SECURE,
   sameSite: "lax",
-  maxAge: MAX_AGE_MS,
   path: "/",
+  maxAge: ABSOLUTE_TIMEOUT_MS,
 };
 
-export function signSessionToken(user: SessionUser): string {
-  return jwt.sign({ id: user.id, email: user.email, role: user.role }, env.JWT_SECRET, {
-    expiresIn: env.JWT_EXPIRES_IN,
-  } as jwt.SignOptions);
+export const { maxAge: _maxAge, ...clearCookieOptions } = sessionCookieOptions;
+
+// Random token for a cookie or emailed link. Only its hash is stored
+export function newToken(): string {
+  return crypto.randomBytes(32).toString("base64url");
 }
 
-// Returns null if the token is missing, expired or invalid
-export function verifySessionToken(token: string | undefined): SessionUser | null {
-  if (!token) return null;
-  try {
-    const payload = jwt.verify(token, env.JWT_SECRET) as Partial<SessionUser> & {
-      purpose?: string;
-    };
-    // Only real sessions, not the 2FA token below
-    if (typeof payload.id !== "number" || payload.purpose) return null;
-    return { id: payload.id, email: payload.email!, role: payload.role! };
-  } catch {
-    return null;
-  }
-}
-
-// Short token between the password step and the 2FA code (5 min)
-export const TWO_FACTOR_COOKIE = "two_factor";
-
-export const twoFactorCookieOptions: CookieOptions = {
-  ...sessionCookieOptions,
-  maxAge: 5 * 60 * 1000,
-};
-
-export function signTwoFactorToken(userId: number): string {
-  return jwt.sign({ sub: String(userId), purpose: "two_factor" }, env.JWT_SECRET, {
-    expiresIn: "5m",
-  });
-}
-
-export function verifyTwoFactorToken(token: string | undefined): number | null {
-  if (!token) return null;
-  try {
-    const payload = jwt.verify(token, env.JWT_SECRET) as { sub?: string; purpose?: string };
-    return payload.purpose === "two_factor" ? Number(payload.sub) : null;
-  } catch {
-    return null;
-  }
+export function hashToken(token: string): string {
+  return crypto.createHash("sha256").update(token).digest("hex");
 }

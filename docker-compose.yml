@@ -18,6 +18,26 @@ services:
       timeout: 5s
       retries: 10
 
+  # Runs the migrations and data steps as the table owner, then exits.
+  # The backend starts only after it succeeds
+  migrate:
+    image: ${IMAGE_PREFIX:-ghcr.io/tacopola/dashboard-otcbc}-backend:${IMAGE_TAG:-latest}
+    build:
+      context: ./backend
+    restart: "no"
+    command: ["npm", "run", "db:migrate"]
+    env_file:
+      - ./backend/.env
+    environment:
+      MIGRATION_DATABASE_URL: postgres://${POSTGRES_USER:-dashboard}:${POSTGRES_PASSWORD:-dashboard}@postgres:5432/${POSTGRES_DB:-dashboard}
+      # Older images read this one (rollback)
+      DATABASE_URL: postgres://${POSTGRES_USER:-dashboard}:${POSTGRES_PASSWORD:-dashboard}@postgres:5432/${POSTGRES_DB:-dashboard}
+      # The app's own database login (dashboard_app); the migration sets it
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   # Servers pull the images CI built (deploy.sh sets IMAGE_TAG).
   # `docker compose up --build` builds them locally instead.
   backend:
@@ -25,14 +45,18 @@ services:
     build:
       context: ./backend
     restart: unless-stopped
+    command: ["npm", "start"]
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: postgres://${POSTGRES_USER:-dashboard}:${POSTGRES_PASSWORD:-dashboard}@postgres:5432/${POSTGRES_DB:-dashboard}
+      # Not the table owner: it can't change the schema or edit the audit log
+      DATABASE_URL: postgres://dashboard_app:${APP_DB_PASSWORD:?set APP_DB_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-dashboard}
       UPLOADS_DIR: /app/uploads
     depends_on:
       postgres:
         condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
     volumes:
       - uploads:/app/uploads
     expose:

@@ -1,7 +1,8 @@
 import { env } from "../../config/env";
 import { daysUntil } from "../../lib/cert-expiry";
-import { canAccess, KIND_DEPARTMENT } from "../../lib/departments";
-import type { Role } from "../../lib/session";
+import { canSeeKind, KIND_DEPARTMENT, type Department } from "../../lib/departments";
+import type { Permission } from "../../lib/permissions";
+import * as settingsRepository from "../settings/settings.repository";
 import * as userRepository from "../users/user.repository";
 import { sendEmail } from "./email.client";
 import { htmlFor, subjectFor, textFor, type ReminderItem } from "./email-template";
@@ -31,6 +32,8 @@ export function tiersDueForDays(days: number): NotificationTier[] {
 
 // A type of item that gets reminders, and how to log them
 interface ReminderSource {
+  // Decides who is notified (that group's team in the settings)
+  department: Department;
   rows: (ReminderItem & { id: number })[];
   // Certificates never change their expiry, so they're logged per tier.
   // Equipment, passes and passports get renewed, so the expiry date is part of the key
@@ -52,18 +55,21 @@ async function loadSources(): Promise<ReminderSource[]> {
   ]);
   return [
     {
+      department: KIND_DEPARTMENT.employee_certificate,
       rows: employeeCerts.map((r) => ({ ...r, kind: "certification" as const })),
       keyedByExpiry: false,
       listSent: notificationRepository.listSentForEmployeeCertificates,
       log: (id, _expiry, tier) => notificationRepository.logEmployeeCertificate(id, tier),
     },
     {
+      department: KIND_DEPARTMENT.company_certificate,
       rows: companyCerts.map((r) => ({ ...r, kind: "certification" as const, holderName: null })),
       keyedByExpiry: false,
       listSent: notificationRepository.listSentForCompanyCertificates,
       log: (id, _expiry, tier) => notificationRepository.logCompanyCertificate(id, tier),
     },
     {
+      department: KIND_DEPARTMENT.equipment_inspection,
       rows: equipmentRows.map((r) => ({
         id: r.id,
         expiryDate: r.expiryDate,
@@ -76,6 +82,7 @@ async function loadSources(): Promise<ReminderSource[]> {
       log: notificationRepository.logEquipment,
     },
     {
+      department: KIND_DEPARTMENT.work_pass,
       rows: workPasses.map((r) => ({
         id: r.id,
         expiryDate: r.expiryDate,
@@ -88,6 +95,7 @@ async function loadSources(): Promise<ReminderSource[]> {
       log: notificationRepository.logWorkPass,
     },
     {
+      department: KIND_DEPARTMENT.passport,
       rows: passports.map((r) => ({
         id: r.id,
         expiryDate: r.expiryDate,
@@ -102,7 +110,6 @@ async function loadSources(): Promise<ReminderSource[]> {
   ];
 }
 
-// Reminders only go to active admin and HR users
 async function sendToAll(recipients: string[], tier: NotificationTier, item: ReminderItem) {
   const subject = subjectFor(tier, item);
   const text = textFor(tier, item);
@@ -121,17 +128,25 @@ async function sendToAll(recipients: string[], tier: NotificationTier, item: Rem
   return delivered;
 }
 
-// Finds items at 30/14/7 days or expired and emails admin/HR,
+// Who gets each group's reminders: its team from the settings, or everyone who
+// can see records when no team is set. Never viewers, even in a team
+async function recipientsByDepartment(): Promise<Record<Department, string[]>> {
+  const settings = await settingsRepository.get();
+  const emails = async (teamId: number | null) =>
+    (await userRepository.listReminderRecipients(teamId)).map((r) => r.email);
+  const [hr, administrative] = await Promise.all([
+    emails(settings.employeeTeamId),
+    emails(settings.companyTeamId),
+  ]);
+  return { hr, administrative };
+}
+
+// Finds items at 30/14/7 days or expired and emails the responsible team,
 // skipping ones already sent
 export async function runExpiryNotificationScan() {
-  const [sources, recipientRows] = await Promise.all([
-    loadSources(),
-    userRepository.listReminderRecipients(),
-  ]);
-  const recipients = recipientRows.map((r) => r.email);
+  const [sources, recipients] = await Promise.all([loadSources(), recipientsByDepartment()]);
   const scanned = sources.reduce((n, s) => n + s.rows.length, 0);
   let sent = 0;
-  if (recipients.length === 0) return { scanned, sent };
   if (!env.RESEND_API_KEY) {
     // No API key, so skip (and don't mark anything as sent)
     console.warn("[notification] RESEND_API_KEY is not set — reminder emails skipped.");
@@ -139,6 +154,8 @@ export async function runExpiryNotificationScan() {
   }
 
   for (const source of sources) {
+    const to = recipients[source.department];
+    if (to.length === 0) continue;
     const due = source.rows.flatMap((row) =>
       tiersDueForDays(daysUntil(row.expiryDate)).map((tier) => ({ row, tier }))
     );
@@ -150,7 +167,7 @@ export async function runExpiryNotificationScan() {
       const key = sentKey(row.id, tier, source.keyedByExpiry ? row.expiryDate : undefined);
       if (sentKeys.has(key)) continue;
       // Only log it if an email went out, so it retries next time
-      if ((await sendToAll(recipients, tier, row)) === 0) continue;
+      if ((await sendToAll(to, tier, row)) === 0) continue;
       await source.log(row.id, row.expiryDate, tier);
       sentKeys.add(key);
       sent++;
@@ -166,8 +183,8 @@ export async function runDailyExpiryCheck() {
   return runExpiryNotificationScan();
 }
 
-// Latest reminders sent, for the departments this role can see
-export async function listRecentlySent(role: Role, limit = 200) {
+// Latest reminders sent, for the kinds these permissions can see
+export async function listRecentlySent(permissions: readonly Permission[], limit = 200) {
   const r = await notificationRepository.listRecentlySent(limit);
   const entries = [
     ...r.employeeCerts.map((e) => ({ ...e, kind: "employee_certificate" as const })),
@@ -189,7 +206,7 @@ export async function listRecentlySent(role: Role, limit = 200) {
     ...r.passports.map((e) => ({ ...e, kind: "passport" as const, name: "Passport" })),
   ];
   return entries
-    .filter((e) => canAccess(role, KIND_DEPARTMENT[e.kind]))
+    .filter((e) => canSeeKind(permissions, e.kind))
     .sort((a, b) => b.notifiedAt.getTime() - a.notifiedAt.getTime())
     .slice(0, limit);
 }

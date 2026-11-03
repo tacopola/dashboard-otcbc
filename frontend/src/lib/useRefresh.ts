@@ -8,6 +8,8 @@ import { employeesKey } from "@/features/employees/api";
 import { equipmentKey } from "@/features/equipment/api";
 import { procurementKey } from "@/features/procurement/api";
 import { projectsKey } from "@/features/projects/api";
+import { settingsKey } from "@/features/settings/api";
+import { teamsKey } from "@/features/teams/api";
 import { usersKey } from "@/features/users/api";
 
 // Cached data, by name
@@ -22,6 +24,8 @@ const KEYS = {
   equipment: equipmentKey,
   procurement: procurementKey,
   projects: projectsKey,
+  settings: settingsKey,
+  teams: teamsKey,
   users: usersKey,
 } as const;
 
@@ -41,8 +45,10 @@ const AFFECTS = {
   procurement: [],
   // Employees list their sites, equipment shows its site
   projects: ["employees", "equipment", "compliance"],
-  // Editing your own account changes the name in the sidebar
-  users: ["currentUser"],
+  // Deleting a team removes its members and sends its reminders to everyone
+  teams: ["users", "settings"],
+  // Editing your own account changes the name in the sidebar; teams count members
+  users: ["currentUser", "teams"],
 } satisfies Record<string, DataName[]>;
 
 export type Changed = keyof typeof AFFECTS;

@@ -12,7 +12,7 @@ async function main() {
   }
 
   console.log(
-    "Seeded sample certification types. Create the first admin with: npm run create-admin"
+    "Seeded sample certification types. Create the first IT account with: npm run create-it"
   );
   await pool.end();
 }
