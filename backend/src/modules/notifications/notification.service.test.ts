@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { tiersDueForDays } from "./notification.service";
+import { tierDueForDays } from "./notification.service";
 
-describe("tiersDueForDays", () => {
-  it("returns every tier whose threshold has been reached", () => {
-    expect(tiersDueForDays(31)).toEqual([]);
-    expect(tiersDueForDays(30)).toEqual(["30_day"]);
-    expect(tiersDueForDays(10)).toEqual(["30_day", "14_day"]);
-    expect(tiersDueForDays(7)).toEqual(["30_day", "14_day", "7_day"]);
-    expect(tiersDueForDays(-5)).toEqual(["30_day", "14_day", "7_day", "expired"]);
+describe("tierDueForDays", () => {
+  it("returns the most urgent reminder step reached", () => {
+    expect(tierDueForDays(61)).toBeNull();
+    expect(tierDueForDays(60)).toBe("60_day");
+    expect(tierDueForDays(31)).toBe("60_day");
+    expect(tierDueForDays(30)).toBe("30_day");
+    expect(tierDueForDays(8)).toBe("30_day");
+    expect(tierDueForDays(7)).toBe("7_day");
+    expect(tierDueForDays(1)).toBe("7_day");
+    expect(tierDueForDays(0)).toBe("expired");
+    expect(tierDueForDays(-5)).toBe("expired");
   });
 });

@@ -16,7 +16,9 @@ export const employeeTypeEnum = pgEnum("employee_type", ["office_staff", "worker
 export const certStatusEnum = pgEnum("cert_status", ["valid", "expiring_soon", "expired"]);
 
 export const notificationTypeEnum = pgEnum("notification_type", [
+  "60_day",
   "30_day",
+  // No longer sent (replaced by 60_day); kept for old reminder log rows
   "14_day",
   "7_day",
   "expired",

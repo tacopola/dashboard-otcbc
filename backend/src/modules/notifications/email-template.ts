@@ -11,7 +11,7 @@ import {
 } from "./email-layout";
 import type { NotificationTier } from "./notification.service";
 
-// Expiry reminder emails (30, 14 and 7 days before, and on expiry)
+// Expiry reminder emails (60, 30 and 7 days before, and on expiry)
 
 // What the reminder is about
 export interface ReminderItem {
@@ -34,8 +34,8 @@ function formatDate(dateStr: string): string {
 }
 
 const DAYS: Record<Exclude<NotificationTier, "expired">, number> = {
+  "60_day": 60,
   "30_day": 30,
-  "14_day": 14,
   "7_day": 7,
 };
 
@@ -96,7 +96,7 @@ function nextStep(tier: NotificationTier, item: ReminderItem): string {
 }
 
 const FOOTER_NOTE =
-  "You receive these reminders for your team's records. They're sent 30, 14 and 7 days before a date, and on the day.";
+  "You receive these reminders for your team's records. They're sent 60, 30 and 7 days before a date, and on the day.";
 
 export function subjectFor(tier: NotificationTier, item: ReminderItem): string {
   const what = phrase(item);
