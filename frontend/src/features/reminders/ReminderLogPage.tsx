@@ -22,6 +22,7 @@ const TIERS: Record<
   ReminderTier,
   { label: string; variant: "secondary" | "warning" | "destructive" }
 > = {
+  "60_day": { label: "60 days before", variant: "secondary" },
   "30_day": { label: "30 days before", variant: "secondary" },
   "14_day": { label: "14 days before", variant: "secondary" },
   "7_day": { label: "7 days before", variant: "warning" },
@@ -67,7 +68,7 @@ export function ReminderLogPage() {
               <div>
                 <CardTitle>Recent reminders</CardTitle>
                 <CardDescription>
-                  Reminders go out 30, 14 and 7 days before expiry, and again on expiry. Showing the
+                  Reminders go out 60, 30 and 7 days before expiry, and again on expiry. Showing the
                   latest {log.data.length}.
                 </CardDescription>
               </div>

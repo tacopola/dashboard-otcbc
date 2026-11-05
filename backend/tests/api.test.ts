@@ -594,8 +594,15 @@ describe.skipIf(!enabled)("API", async () => {
           .field("nextInspectionDate", soon)
           .expect(200);
         await hr.patch(`/api/employees/${workerId}`).send({ workPassExpiry: soon }).expect(200);
+        const before = fetchMock.mock.calls.length;
         const renewed = await runExpiryNotificationScan();
-        expect(renewed.sent).toBe(6); // 30/14/7-day tiers for each of the two
+        // One reminder each: only the most urgent step (7 days), not 60 and 30 as well
+        expect(renewed.sent).toBe(2);
+        expect(
+          subjects()
+            .slice(before)
+            .every((s) => s.includes("in 7 days"))
+        ).toBe(true);
       } finally {
         vi.unstubAllGlobals();
       }

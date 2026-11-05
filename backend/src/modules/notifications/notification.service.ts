@@ -8,7 +8,8 @@ import { sendEmail } from "./email.client";
 import { htmlFor, subjectFor, textFor, type ReminderItem } from "./email-template";
 import * as notificationRepository from "./notification.repository";
 
-export type NotificationTier = "30_day" | "14_day" | "7_day" | "expired";
+// Reminder steps. 14_day is no longer sent but stays in old log rows
+export type NotificationTier = "60_day" | "30_day" | "7_day" | "expired";
 
 export const WORK_PASS_LABELS = {
   work_permit: "Work Permit",
@@ -17,17 +18,19 @@ export const WORK_PASS_LABELS = {
   local: "Local (SG citizen / PR)",
 } as const;
 
+// Most urgent first
 const TIER_THRESHOLDS: { tier: NotificationTier; maxDays: number }[] = [
-  { tier: "30_day", maxDays: 30 },
-  { tier: "14_day", maxDays: 14 },
-  { tier: "7_day", maxDays: 7 },
   { tier: "expired", maxDays: 0 },
+  { tier: "7_day", maxDays: 7 },
+  { tier: "30_day", maxDays: 30 },
+  { tier: "60_day", maxDays: 60 },
 ];
 
-// Which reminder tiers apply for this many days left.
-// Returns every tier already reached, so a missed day still gets sent later
-export function tiersDueForDays(days: number): NotificationTier[] {
-  return TIER_THRESHOLDS.filter((t) => days <= t.maxDays).map((t) => t.tier);
+// The reminder for this many days left: the most urgent step reached, or null.
+// Only that one is sent, so a missed run (or a newly added step) never sends
+// "expires in 60 days" for something that expires in 5
+export function tierDueForDays(days: number): NotificationTier | null {
+  return TIER_THRESHOLDS.find((t) => days <= t.maxDays)?.tier ?? null;
 }
 
 // A type of item that gets reminders, and how to log them
@@ -156,9 +159,10 @@ export async function runExpiryNotificationScan() {
   for (const source of sources) {
     const to = recipients[source.department];
     if (to.length === 0) continue;
-    const due = source.rows.flatMap((row) =>
-      tiersDueForDays(daysUntil(row.expiryDate)).map((tier) => ({ row, tier }))
-    );
+    const due = source.rows.flatMap((row) => {
+      const tier = tierDueForDays(daysUntil(row.expiryDate));
+      return tier ? [{ row, tier }] : [];
+    });
     if (due.length === 0) continue;
 
     const alreadySent = await source.listSent([...new Set(due.map((d) => d.row.id))]);

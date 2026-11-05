@@ -1,0 +1,1 @@
+ALTER TYPE "public"."notification_type" ADD VALUE '60_day' BEFORE '30_day';

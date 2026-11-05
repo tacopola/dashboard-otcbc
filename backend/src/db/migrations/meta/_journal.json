@@ -127,6 +127,13 @@
       "when": 1793697822720,
       "tag": "0017_certificate_renewals",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1793893219323,
+      "tag": "0018_sixty_day_reminders",
+      "breakpoints": true
     }
   ]
 }

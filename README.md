@@ -190,7 +190,8 @@ There is one sign-in page (`/login`). The sidebar shows what the role allows:
   accounts (invite, role, teams, deactivate, reset link, reset 2FA, delete), roles,
   teams, two-factor policy, reminder routing, and the audit log.
 
-Reminders are sent at 30, 14, and 7 days before expiry and on expiry. Equipment, work
+Reminders are sent 60, 30 and 7 days before expiry and on expiry (only the most urgent
+step that applies, so a missed day doesn't send an out-of-date one). Equipment, work
 passes and passports are renewed by updating their date; the reminder log is keyed by
 expiry date, so a renewal starts a fresh round of reminders. Employee and company
 certificates are renewed with **Renew**: that adds a new record and marks the old one as
