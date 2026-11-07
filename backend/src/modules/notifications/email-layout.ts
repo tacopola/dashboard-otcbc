@@ -6,7 +6,7 @@ import { env } from "../../config/env";
 // heading, one button
 
 export const COMPANY_NAME = "Ong Teng Chong Building Contractor Pte Ltd";
-export const APP_NAME = "OTCBC Certification Tracker";
+export const APP_NAME = "OTCBC Compliance Dashboard";
 const APP_URL = env.APP_URL.replace(/\/$/, "");
 
 const FONT = "'Segoe UI',Roboto,'Helvetica Neue',Helvetica,Arial,sans-serif";
