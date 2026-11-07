@@ -58,10 +58,10 @@ async function send(to: string, e: AccountEmail) {
 
 export function sendInvite(to: string, link: string) {
   return send(to, {
-    subject: `You're invited to the ${APP_NAME}`,
-    heading: "Set up your account",
+    subject: "You're invited to join OTCBC",
+    heading: "You're invited",
     intro: [
-      `An account has been created for you on the ${APP_NAME}, where Ong Teng Chong tracks certificates, work passes and equipment inspections.`,
+      "You've been invited to create an account on the Ong Teng Chong Building Contractor system.",
       "Choose your password to get started. You'll sign in with this email address.",
     ],
     link: { href: link, label: "Choose your password" },
