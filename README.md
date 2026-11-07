@@ -64,15 +64,13 @@ npm run dev                        # app on http://localhost:5173 (proxies /api 
   throwaway container). Each migration with data steps has a rollback script in
   `backend/scripts/rollback/`.
 - **Local build:** `docker compose up -d --build` still builds everything from source.
-- **HTTPS:** point the domain's DNS at the server, get a Let's Encrypt certificate with
-  certbot (standalone, with hooks that stop/start the `frontend` container so renewals work),
-  then set `DOMAIN=<domain>` and `CERTS_DIR=/etc/letsencrypt` in the root `.env`, and
-  `COOKIE_SECURE=true` + `APP_URL=https://<domain>` in `backend/.env`. nginx then serves
-  HTTPS, redirects HTTP to it, and sends HSTS. Without `DOMAIN` it serves plain HTTP.
-- **Several apps on one server:** run a reverse proxy (e.g. Caddy) on ports 80/443 that routes
-  each subdomain to its app and handles HTTPS. Here: no `DOMAIN`, `HTTP_PORT=127.0.0.1:8081`
-  (and `HTTPS_PORT=127.0.0.1:8444` so 443 stays free), and `REAL_IP_FROM=172.16.0.0/12` so
-  nginx trusts the visitor IP the proxy forwards (the sign-in rate limit is per visitor IP).
+- **HTTPS:** a reverse proxy in front of the app does it (Caddy on the test server, the
+  NAS's reverse proxy on a Synology), and can serve several apps on one server. The app's
+  nginx (`frontend/nginx.conf`) only speaks HTTP. Set `HTTP_PORT=127.0.0.1:8081` (one port
+  per app) and `REAL_IP_FROM` to the proxy's address range (`172.16.0.0/12` for Caddy on
+  the host) in the root `.env`, so nginx trusts the visitor IP it forwards (the sign-in rate
+  limit and the audit log use it). In `backend/.env`: `COOKIE_SECURE=true` and
+  `APP_URL=https://<domain>`.
 
 **Tests:** unit tests always run. The API integration tests in `backend/tests/` run only
 when `TEST_DATABASE_URL` points at a **disposable, migrated** database. They create and
@@ -224,9 +222,9 @@ again.
   change. The app's database role can't update or delete it.
 - **Sign-in rate limit** (nginx): 10 attempts a minute per IP, with bursts of 5 allowed,
   on the sign-in, 2FA and emailed-link endpoints. Past that, the endpoints return 429.
-- **Security headers** (nginx, `frontend/nginx-security-headers.conf`): `nosniff`,
-  `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, plus a
-  Content-Security-Policy on the app's pages. The CSP is left off `/api` file downloads
+- **Security headers** (nginx, `frontend/nginx.conf`): `nosniff`, `X-Frame-Options: DENY`,
+  `Referrer-Policy`, `Permissions-Policy`, HSTS, plus a Content-Security-Policy on the app's
+  pages. The CSP is left off `/api` file downloads
   so the browser's PDF viewer still works.
 
 ### Employee profile, passports and calendar
