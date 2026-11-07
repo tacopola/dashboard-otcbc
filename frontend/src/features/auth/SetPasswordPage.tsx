@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/shared/PasswordInput";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/api";
 import { acceptInvite, resetPassword } from "./api";
@@ -67,10 +67,9 @@ export function SetPasswordPage({ mode }: { mode: "reset" | "invite" }) {
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="space-y-2">
               <Label htmlFor="password">New password</Label>
-              <Input
+              <PasswordInput
                 id="password"
                 name="password"
-                type="password"
                 autoComplete="new-password"
                 minLength={12}
                 maxLength={128}
@@ -83,13 +82,7 @@ export function SetPasswordPage({ mode }: { mode: "reset" | "invite" }) {
             </div>
             <div className="space-y-2">
               <Label htmlFor="confirm">Confirm password</Label>
-              <Input
-                id="confirm"
-                name="confirm"
-                type="password"
-                autoComplete="new-password"
-                required
-              />
+              <PasswordInput id="confirm" name="confirm" autoComplete="new-password" required />
             </div>
             {error && (
               <div className="rounded-md border border-destructive/20 bg-destructive/5 px-3 py-2 text-sm text-destructive">
