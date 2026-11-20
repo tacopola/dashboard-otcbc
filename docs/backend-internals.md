@@ -681,7 +681,7 @@ docker compose stop backend
 docker compose run --rm migrate npx tsx scripts/rollback/0018_sixty_day_reminders.ts
 docker compose run --rm migrate npx tsx scripts/rollback/0017_certificate_renewals.ts
 …
-./deploy.sh <previous-sha>
+./scripts/deploy.sh <previous-sha>
 ```
 
 | Script | Undoes |

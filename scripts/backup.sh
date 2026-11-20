@@ -1,12 +1,12 @@
 #!/bin/sh
 # Backs up the database and uploaded files. Safe to run while the app is up.
-#   ./backup.sh          -> backups/manual/
-#   ./backup.sh daily    -> backups/daily/
-#   (deploy.sh uses ./backup.sh pre-deploy -> backups/pre-deploy/)
+#   ./scripts/backup.sh          -> backups/manual/
+#   ./scripts/backup.sh daily    -> backups/daily/
+#   (deploy.sh uses ./scripts/backup.sh pre-deploy -> backups/pre-deploy/)
 # Keeps the newest 30 in each folder (KEEP changes it). BACKUP_DIR changes the folder.
 #
 # Daily at 2am Singapore time on a UTC server (crontab -e):
-#   0 18 * * * cd /root/dashboard-otcbc && ./backup.sh daily >> backups/cron.log 2>&1
+#   0 18 * * * cd /root/dashboard-otcbc && ./scripts/backup.sh daily >> backups/cron.log 2>&1
 #
 # Restore (stop the app first: docker compose stop backend):
 #   gunzip -c backups/<label>/<file>.sql.gz \
@@ -17,7 +17,7 @@
 
 main() {
   set -eu
-  cd "$(dirname "$0")"
+  cd "$(dirname "$0")/.."
   LABEL="${1:-manual}"
   DIR="${BACKUP_DIR:-backups}/$LABEL"
   KEEP="${KEEP:-30}"

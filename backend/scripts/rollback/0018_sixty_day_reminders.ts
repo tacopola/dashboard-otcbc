@@ -8,7 +8,7 @@ import pg from "pg";
 // rolling back further):
 //   docker compose stop backend
 //   docker compose run --rm migrate npx tsx scripts/rollback/0018_sixty_day_reminders.ts
-//   ./deploy.sh <previous-sha>
+//   ./scripts/deploy.sh <previous-sha>
 // Postgres can't drop an enum value, so the type is rebuilt without '60_day'.
 // 60-day reminders already sent are removed from the reminder log; the previous
 // release then sends its own 30/14/7-day reminders as usual

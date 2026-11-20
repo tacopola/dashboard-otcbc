@@ -106,7 +106,7 @@ jobs:
     name: Deploy to server
     needs: [images]
     # Only runs when the repo variable AUTO_DEPLOY=true.
-    # Otherwise deploy by hand with ./deploy.sh
+    # Otherwise deploy by hand with ./scripts/deploy.sh
     if: vars.AUTO_DEPLOY == 'true'
     # Self-hosted runner on the server (label "dashboard")
     runs-on: [self-hosted, dashboard]
@@ -126,4 +126,4 @@ jobs:
           BACKUP_DIR: ${{ vars.BACKUP_DIR }}
         run: |
           [ -n "$BACKUP_DIR" ] || unset BACKUP_DIR
-          "$DEPLOY_DIR/deploy.sh" "${{ github.sha }}"
+          "$DEPLOY_DIR/scripts/deploy.sh" "${{ github.sha }}"

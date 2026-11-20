@@ -16,14 +16,14 @@ settings, nobody is signed out.
 
 ## Deploy
 
-Same as every release with a migration (rehearse, then `./deploy.sh`).
+Same as every release with a migration (rehearse, then `./scripts/deploy.sh`).
 
 ## Rollback
 
 ```sh
 docker compose stop backend
 docker compose run --rm migrate npx tsx scripts/rollback/0018_sixty_day_reminders.ts
-./deploy.sh <previous-sha>
+./scripts/deploy.sh <previous-sha>
 ```
 
 It removes the 60-day entries from the Reminder log and rebuilds the enum without `60_day`.
