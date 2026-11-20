@@ -8,7 +8,7 @@ import pg from "pg";
 // Run it before 0015's rollback when rolling back both:
 //   docker compose stop backend
 //   docker compose run --rm migrate npx tsx scripts/rollback/0016_roles_and_teams.ts
-//   ./deploy.sh <previous-sha>
+//   ./scripts/deploy.sh <previous-sha>
 // Roles go back to users.role: Tenant admin -> it; User -> hr if in the HR team,
 // otherwise admin. Viewers have no old role: they become admin and are deactivated.
 // Teams and the reminder routing are dropped (the old release emails admin and HR)

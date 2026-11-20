@@ -36,14 +36,14 @@ are new.
 2. On the server, rehearse:
    ```sh
    git pull
-   ./backup.sh
-   ./rehearse-migration.sh backups/manual/<newest>.sql.gz <sha>
+   ./scripts/backup.sh
+   ./scripts/rehearse-migration.sh backups/manual/<newest>.sql.gz <sha>
    ```
    It prints each old role → new role [teams] with a count. Check every IT account became
    `tenant_admin`, and admin / HR became `user` with their team.
 3. Deploy:
    ```sh
-   ./deploy.sh <sha>
+   ./scripts/deploy.sh <sha>
    ```
 4. Sign in as IT and open Users & settings. Check the roles, the teams and the reminder
    routing.
@@ -53,7 +53,7 @@ are new.
 ```sh
 docker compose stop backend
 docker compose run --rm migrate npx tsx scripts/rollback/0016_roles_and_teams.ts
-./deploy.sh <previous-sha>
+./scripts/deploy.sh <previous-sha>
 ```
 
 Roles go back to `users.role`:

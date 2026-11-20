@@ -48,19 +48,19 @@ npm run dev                        # app on http://localhost:5173 (proxies /api 
 - **CI** (`.github/workflows/ci-cd.yml`) runs every check on each pull request.
 - **Images:** after a merge to `main`, CI builds the images and pushes them to GHCR
   (`ghcr.io/tacopola/dashboard-otcbc-{backend,frontend}`, tagged with the commit SHA and `latest`).
-- **Deploy:** on the server, `./deploy.sh [sha]` updates the checkout, pulls the images CI built
+- **Deploy:** on the server, `./scripts/deploy.sh [sha]` updates the checkout, pulls the images CI built
   for that commit (so a commit whose checks failed can't be deployed), backs up, and restarts.
   Run it with an older SHA to roll back. With repository variable `AUTO_DEPLOY=true`, a
   self-hosted runner (label `dashboard`) runs it after you approve the `production` environment.
-- **Backups:** `./backup.sh [label]` saves the database and the uploaded files to
+- **Backups:** `./scripts/backup.sh [label]` saves the database and the uploaded files to
   `backups/<label>/` (or `BACKUP_DIR/<label>/`): `manual` by default, `daily` from cron,
   `pre-deploy` from `deploy.sh`. The newest 30 in each folder are kept. Restore steps are in the script's header.
   Schedule it daily with cron and copy `backups/` off the server.
 - **Migrations:** the `migrate` service runs them as the table owner, then exits; the
   backend connects as `dashboard_app` (`APP_DB_PASSWORD` in the root `.env`), which can't
   change the schema or edit the audit log. Before deploying a release with a migration,
-  rehearse it on a copy of production: `./backup.sh`, then
-  `./rehearse-migration.sh backups/manual/<file>.sql.gz <sha>` (on the server; it uses a
+  rehearse it on a copy of production: `./scripts/backup.sh`, then
+  `./scripts/rehearse-migration.sh backups/manual/<file>.sql.gz <sha>` (on the server; it uses a
   throwaway container). Each migration with data steps has a rollback script in
   `backend/scripts/rollback/`.
 - **Local build:** `docker compose up -d --build` still builds everything from source.

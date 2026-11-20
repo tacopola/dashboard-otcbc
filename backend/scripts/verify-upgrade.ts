@@ -2,7 +2,7 @@ import "dotenv/config";
 import pg from "pg";
 import { fieldCipher, NRIC_CONTEXT, TOTP_CONTEXT } from "../src/lib/crypto";
 
-// Used by ../rehearse-migration.sh on a restored copy of production. Checks every
+// Used by ../../scripts/rehearse-migration.sh on a restored copy of production. Checks every
 // NRIC/FIN decrypts to the value saved before the migration (table rehearsal_nric),
 // no plaintext is left, and every enabled 2FA secret opens with MFA_ENCRYPTION_KEY.
 // Prints counts only, never a value. Exits 1 on any problem

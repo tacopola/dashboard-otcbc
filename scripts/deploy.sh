@@ -1,14 +1,14 @@
 #!/bin/sh
 # Deploys the app, or rolls back to an older version.
-#   ./deploy.sh          latest version on main
-#   ./deploy.sh <sha>    a specific version (an older sha rolls back)
+#   ./scripts/deploy.sh          latest version on main
+#   ./scripts/deploy.sh <sha>    a specific version (an older sha rolls back)
 # Steps: update the code, back up, pull the images CI built, restart.
 # Only commits that passed CI have images, so a failed commit can't be deployed.
 # Needs `docker login ghcr.io` once. BACKUP_DIR changes where backups go.
 
 main() {
   set -eu
-  cd "$(dirname "$0")"
+  cd "$(dirname "$0")/.."
 
   # Some NAS only have the older docker-compose command
   if docker compose version > /dev/null 2>&1; then
@@ -39,7 +39,7 @@ main() {
   fi
 
   if [ -n "$(compose ps --status running -q postgres 2>/dev/null)" ]; then
-    ./backup.sh pre-deploy
+    ./scripts/backup.sh pre-deploy
   else
     echo "==> Database not running yet: first deploy, nothing to back up"
   fi
@@ -71,7 +71,7 @@ main() {
     echo "==> Done: $TAG is live"
   else
     echo "!!  Backend did not report 'Listening'. Check: docker compose logs backend"
-    echo "    Roll back with: ./deploy.sh <previous-sha>   (backup is in ${BACKUP_DIR:-backups}/pre-deploy)"
+    echo "    Roll back with: ./scripts/deploy.sh <previous-sha>   (backup is in ${BACKUP_DIR:-backups}/pre-deploy)"
     exit 1
   fi
 }

@@ -8,7 +8,7 @@ import pg from "pg";
 // rolling back further):
 //   docker compose stop backend
 //   docker compose run --rm migrate npx tsx scripts/rollback/0017_certificate_renewals.ts
-//   ./deploy.sh <previous-sha>
+//   ./scripts/deploy.sh <previous-sha>
 // Certificates that were renewed keep both records; without the link the old one
 // counts again, so it shows as expired until someone deletes it
 

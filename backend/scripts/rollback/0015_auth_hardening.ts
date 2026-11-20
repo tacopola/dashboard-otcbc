@@ -11,7 +11,7 @@ import { encryptLegacyTotp, fieldCipher, NRIC_CONTEXT, TOTP_CONTEXT } from "../.
 // can run again. Stop the backend first; afterwards deploy the previous version.
 //   docker compose stop backend
 //   docker compose run --rm migrate npx tsx scripts/rollback/0015_auth_hardening.ts
-//   ./deploy.sh <previous-sha>
+//   ./scripts/deploy.sh <previous-sha>
 // Needs MIGRATION_DATABASE_URL, PII_ENCRYPTION_KEY, MFA_ENCRYPTION_KEY and
 // LEGACY_JWT_SECRET (the old JWT_SECRET, which the previous release needs again).
 // What can't be undone, and is printed at the end:
@@ -137,7 +137,7 @@ async function main() {
     if (result.needNewPassword.length) {
       console.log(`  IT must set a new password for: ${result.needNewPassword.join(", ")}`);
     }
-    console.log("Now deploy the previous version: ./deploy.sh <previous-sha>");
+    console.log("Now deploy the previous version: ./scripts/deploy.sh <previous-sha>");
   } finally {
     await client.end();
   }

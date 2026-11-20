@@ -3,8 +3,8 @@
 # Run it on the server after CI built the release's images (the backup holds real
 # data; don't copy it elsewhere):
 #   git pull                                        # this script, as of the release
-#   ./backup.sh                                     # a fresh backup
-#   ./rehearse-migration.sh backups/manual/<file>.sql.gz <sha-to-deploy>
+#   ./scripts/backup.sh                                     # a fresh backup
+#   ./scripts/rehearse-migration.sh backups/manual/<file>.sql.gz <sha-to-deploy>
 # It restores the backup into a throwaway Postgres container (no ports, removed at
 # the end), migrates it with the new image and the real keys from backend/.env,
 # checks every NRIC/FIN, 2FA secret and account, rolls back every migration it applied
@@ -13,8 +13,8 @@
 
 main() {
   set -eu
-  cd "$(dirname "$0")"
-  DUMP="${1:?usage: ./rehearse-migration.sh <backup.sql.gz> [image-tag]}"
+  cd "$(dirname "$0")/.."
+  DUMP="${1:?usage: ./scripts/rehearse-migration.sh <backup.sql.gz> [image-tag]}"
   TAG="${2:-latest}"
   IMAGE="${IMAGE_PREFIX:-ghcr.io/tacopola/dashboard-otcbc}-backend:$TAG"
   # A broken or missing backup must stop here, not restore an empty database

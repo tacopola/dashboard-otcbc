@@ -25,9 +25,9 @@ Same as every release with a migration:
 
 ```sh
 git pull
-./backup.sh
-./rehearse-migration.sh backups/manual/<newest>.sql.gz <sha>
-./deploy.sh <sha>
+./scripts/backup.sh
+./scripts/rehearse-migration.sh backups/manual/<newest>.sql.gz <sha>
+./scripts/deploy.sh <sha>
 ```
 
 If 0015 and 0016 aren't deployed yet, the same rehearsal covers all three.
@@ -37,7 +37,7 @@ If 0015 and 0016 aren't deployed yet, the same rehearsal covers all three.
 ```sh
 docker compose stop backend
 docker compose run --rm migrate npx tsx scripts/rollback/0017_certificate_renewals.ts
-./deploy.sh <previous-sha>
+./scripts/deploy.sh <previous-sha>
 ```
 
 Renewed certificates then count again (both the old and the new record), so the old one

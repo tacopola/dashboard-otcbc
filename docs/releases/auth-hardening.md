@@ -53,8 +53,8 @@ Merging changes nothing on the server: deploys are manual.
 
 ```sh
 git pull                 # brings rehearse-migration.sh; restarts nothing
-./backup.sh
-./rehearse-migration.sh backups/manual/<newest>.sql.gz <sha>
+./scripts/backup.sh
+./scripts/rehearse-migration.sh backups/manual/<newest>.sql.gz <sha>
 ```
 
 It restores the backup into a throwaway container and migrates it with the real keys.
@@ -68,7 +68,7 @@ If it says `LEGACY_JWT_SECRET can't read the 2FA setup of …`, the value doesn'
 ## 4. Deploy
 
 ```sh
-./deploy.sh <sha>
+./scripts/deploy.sh <sha>
 ```
 
 The `migrate` service runs first, as the table owner. It applies `0015`, encrypts NRIC/FIN,
@@ -87,7 +87,7 @@ Check:
 ```sh
 docker compose stop backend
 docker compose run --rm migrate npx tsx scripts/rollback/0015_auth_hardening.ts
-./deploy.sh <previous-sha>
+./scripts/deploy.sh <previous-sha>
 ```
 
 The rollback decrypts NRIC/FIN back into the plaintext column and re-encrypts the 2FA
